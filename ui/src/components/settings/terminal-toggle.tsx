@@ -1,4 +1,4 @@
-import { DollarSign, SquareTerminal } from 'lucide-react';
+import { DollarSign, Ghost, SquareTerminal } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -50,6 +50,12 @@ export function TerminalToggle() {
               <div className="ml-auto">iTerm</div>
             </>
           )}
+          {settings.default_terminal == DefaultTerminal.Ghostty && (
+            <>
+              <Ghost />
+              <div className="ml-auto">Ghostty</div>
+            </>
+          )}
           <span className="sr-only">Toggle default terminal</span>
         </Button>
       </DropdownMenuTrigger>
@@ -67,6 +73,13 @@ export function TerminalToggle() {
         >
           <DollarSign />
           iTerm
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => setTerminal(DefaultTerminal.Ghostty)}
+          className="cursor-pointer hover:bg-accent"
+        >
+          <Ghost />
+          Ghostty
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

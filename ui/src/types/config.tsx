@@ -11,6 +11,7 @@ export enum ApplicationTheme {
 
 export enum DefaultTerminal {
   Iterm = 'Iterm',
+  Ghostty = 'Ghostty',
   Terminal = 'Terminal',
 }
 
