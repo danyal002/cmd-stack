@@ -2,7 +2,7 @@ use crate::{
     Cli,
     args::SearchArgs,
     outputs::{Output, format_output, spacing},
-    utils::{none_if_empty, truncate_string},
+    utils::{none_if_empty, summarize_command, truncate_string},
 };
 use cli_clipboard::{ClipboardContext, ClipboardProvider};
 use data::models::Command;
@@ -109,9 +109,13 @@ impl Cli {
         )
         // Only display the command once the user makes a selection
         .with_formatter(&|i| {
+            let internal_command = &commands[i.index].internal_command;
+            if internal_command.is_script() {
+                return summarize_command(internal_command, usize::MAX);
+            }
             let (other_strs, indexed_blank_params) = self
                 .logic
-                .index_parameters_for_display(&commands[i.index].internal_command.command);
+                .index_parameters_for_display(&internal_command.command);
 
             let styled_indexed_blank_params = indexed_blank_params
                 .into_iter()
@@ -143,7 +147,7 @@ impl Cli {
             logic::config::CliPrintStyle::CommandsOnly => (
                 commands
                     .iter()
-                    .map(|c| c.internal_command.command.clone())
+                    .map(|c| summarize_command(&c.internal_command, usize::MAX))
                     .collect(),
                 "(Command)",
             ),
@@ -170,7 +174,7 @@ impl Cli {
                 tag_width as usize,
             );
             let truncated_command =
-                truncate_string(&command.internal_command.command, command_width as usize);
+                summarize_command(&command.internal_command, command_width as usize);
             let truncated_note = truncate_string(
                 command.internal_command.note.as_deref().unwrap_or(""),
                 note_width as usize,

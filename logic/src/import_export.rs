@@ -10,7 +10,7 @@ use std::{
 };
 use thiserror::Error;
 
-use crate::Logic;
+use crate::{Logic, command::normalize_name};
 
 #[derive(Debug, Serialize, Deserialize)]
 struct ImportExportFormat {
@@ -59,7 +59,8 @@ impl Logic {
     pub async fn import_data(&self, import_file_path: &Path) -> Result<u64, ImportError> {
         let json_string =
             fs::read_to_string(import_file_path).map_err(|e| ImportError::Read(e.to_string()))?;
-        let import_data: ImportExportFormat = serde_json::from_str(&json_string)?;
+        let mut import_data: ImportExportFormat = serde_json::from_str(&json_string)?;
+        import_data.commands.iter_mut().for_each(normalize_name);
 
         let num_commands = self
             .dal
@@ -145,5 +146,29 @@ mod tests {
             let best = &results.first().expect(search).internal_command.command;
             assert!(best.starts_with(expected), "{search}: {best}");
         }
+    }
+
+    #[test]
+    fn test_names_are_exported() {
+        let (logic, dir) = empty_stack();
+        let import = dir.path().join("import.json");
+        // The second command is in the format used before names were added
+        let json = r#"{"commands":[
+            {"name":"List","command":"ls","tag":null,"note":null,"favourite":false},
+            {"command":"pwd","tag":null,"note":null,"favourite":false}
+        ]}"#;
+        fs::write(&import, json).unwrap();
+        logic.import_data(&import).unwrap();
+
+        let export = dir.path().join("export.json");
+        logic.create_export_json(&export).unwrap();
+        let exported: ImportExportFormat =
+            serde_json::from_str(&fs::read_to_string(export).unwrap()).unwrap();
+        let names: Vec<_> = exported
+            .commands
+            .iter()
+            .map(|c| c.name.as_deref())
+            .collect();
+        assert_eq!(names, [Some("List"), None]);
     }
 }

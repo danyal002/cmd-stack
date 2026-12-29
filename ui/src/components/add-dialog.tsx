@@ -28,7 +28,7 @@ export function AddDialog({}: AddDialogProps) {
           <TooltipContent>Add command</TooltipContent>
         </Tooltip>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-screen overflow-y-auto">
         <DialogHeader>
           <AddForm onSuccess={() => setOpen(false)} />
         </DialogHeader>

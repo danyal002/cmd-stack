@@ -50,7 +50,7 @@ pub enum DeleteCommandError {
 
 #[derive(Debug)]
 pub struct SearchCommandArgs {
-    /// Matched against the command, tag and note
+    /// Matched against the name, command, tag and note
     pub command: Option<String>,
     /// Matched against the tag only
     pub tag: Option<String>,
@@ -59,16 +59,24 @@ pub struct SearchCommandArgs {
     pub favourites_only: bool,
 }
 
+/// Ensures that the name is on a single line, and is None if it is blank
+pub(crate) fn normalize_name(command: &mut InternalCommand) {
+    let name = command.name.take().unwrap_or_default();
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    command.name = Some(name).filter(|n| !n.is_empty());
+}
+
 impl Logic {
     #[tokio::main]
     /// Handles the addition of a command
-    pub async fn add_command(&self, command: InternalCommand) -> Result<(), AddCommandError> {
+    pub async fn add_command(&self, mut command: InternalCommand) -> Result<(), AddCommandError> {
         if command.command.trim().is_empty() {
             return Err(AddCommandError::EmptyInput);
         }
 
         self.parse_parameters(&command.command)?;
 
+        normalize_name(&mut command);
         self.dal.insert_command(command).await?;
 
         Ok(())
@@ -124,7 +132,7 @@ impl Logic {
     pub async fn update_command(
         &self,
         command_id: i64,
-        new_command_props: InternalCommand,
+        mut new_command_props: InternalCommand,
     ) -> Result<(), UpdateCommandError> {
         if new_command_props.command.trim().is_empty() {
             return Err(UpdateCommandError::EmptyInput);
@@ -132,6 +140,7 @@ impl Logic {
 
         self.parse_parameters(&new_command_props.command)?;
 
+        normalize_name(&mut new_command_props);
         self.dal
             .update_command(command_id, new_command_props)
             .await?;
@@ -245,6 +254,7 @@ mod tests {
         let logic = Logic::new(dal.unwrap()).unwrap();
 
         let command = InternalCommand {
+            name: None,
             command: "test_command".to_string(),
             tag: None,
             note: None,
@@ -276,6 +286,7 @@ mod tests {
         let logic = Logic::new(dal.unwrap()).unwrap();
 
         let mut invalid_command = InternalCommand {
+            name: None,
             command: "@{int[5,1]}".to_string(),
             tag: None,
             note: None,
@@ -323,6 +334,7 @@ mod tests {
         let logic = Logic::new(dal.unwrap()).unwrap();
 
         let command = InternalCommand {
+            name: None,
             command: "test_command".to_string(),
             tag: None,
             note: None,
@@ -339,6 +351,7 @@ mod tests {
         assert!(commands.first().unwrap().internal_command == command);
 
         let new_command = InternalCommand {
+            name: Some("New name".to_string()),
             command: "new_test_command".to_string(),
             tag: Some("green".to_string()),
             note: Some("new note".to_string()),
@@ -372,6 +385,7 @@ mod tests {
         let logic = Logic::new(dal.unwrap()).unwrap();
 
         let command = InternalCommand {
+            name: None,
             command: "abcd".to_string(),
             tag: Some("green".to_string()),
             note: None,
@@ -381,6 +395,7 @@ mod tests {
         assert!(result.is_ok());
 
         let command = InternalCommand {
+            name: None,
             command: "abce".to_string(),
             tag: Some("greet".to_string()),
             note: None,
@@ -460,6 +475,7 @@ mod tests {
         let logic = Logic::new(dal.unwrap()).unwrap();
 
         let command = InternalCommand {
+            name: None,
             command: "test_command".to_string(),
             tag: None,
             note: None,
@@ -503,6 +519,7 @@ mod tests {
         let logic = Logic::new(dal.unwrap()).unwrap();
 
         let command = InternalCommand {
+            name: None,
             command: "test_command".to_string(),
             tag: None,
             note: None,
@@ -550,6 +567,7 @@ mod tests {
         let logic = Logic::new(dal.unwrap()).unwrap();
 
         let command = InternalCommand {
+            name: None,
             command: "echo @{int}".to_string(),
             tag: None,
             note: None,
@@ -684,5 +702,24 @@ mod tests {
             logic.index_parameters_for_display("@{a=1} @{} @{a} @{id=uuid} @{b}");
         assert_eq!(params, vec!["@{a=1}", "@{1}", "@{a}", "@{2: b}"]);
         assert_eq!(other_strs, vec!["", " ", " ", " @{id=uuid} ", ""]);
+    }
+
+    #[test]
+    fn test_normalize_name() {
+        for (name, expected) in [
+            (None, None),
+            (Some("  \n"), None),
+            (Some(" Deploy\n service "), Some("Deploy service")),
+        ] {
+            let mut command = InternalCommand {
+                name: name.map(str::to_string),
+                command: "ls".to_string(),
+                tag: None,
+                note: None,
+                favourite: false,
+            };
+            normalize_name(&mut command);
+            assert_eq!(command.name.as_deref(), expected);
+        }
     }
 }

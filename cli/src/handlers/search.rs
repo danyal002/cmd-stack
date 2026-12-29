@@ -70,7 +70,12 @@ impl Cli {
                 .populate_parameters(&command, blank_param_values, None)?;
 
         // Prompt the user to edit the generated command
-        let user_edited_cmd = self.prompt_user_for_command_edit(&text_to_copy)?;
+        // Prompts are limited to a single line, which would break scripts
+        let user_edited_cmd = if user_selection.internal_command.is_script() {
+            text_to_copy
+        } else {
+            self.prompt_user_for_command_edit(&text_to_copy)?
+        };
 
         // Prompt the user for command action
         let action = self.prompt_user_for_action()?;

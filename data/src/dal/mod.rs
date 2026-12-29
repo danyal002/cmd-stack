@@ -1,3 +1,4 @@
+mod migrations;
 pub mod sqlite;
 pub mod sqlite_dal;
 use thiserror::Error;

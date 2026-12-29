@@ -38,6 +38,7 @@ const FormSchema = z.object({
   command: z.string().min(1, {
     message: 'Command must be at least 1 character.',
   }),
+  name: z.string(),
   tag: z.string(),
   note: z.string(),
   favourite: z.boolean(),
@@ -55,6 +56,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
     resolver: zodResolver(FormSchema),
     values: {
       command: command ? command.command : '',
+      name: command?.name ?? '',
       tag: command && command.tag ? command.tag : '',
       note: command && command.note ? command.note : '',
       favourite: command ? command.favourite : false,
@@ -366,6 +368,26 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
               <Separator />
               <div className="flex flex-1 overflow-hidden flex-col">
                 <div className="p-4 pb-0">
+                  {editing.command ? (
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem className="mb-2">
+                          <FormControl>
+                            <Input placeholder="Add a name" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ) : (
+                    command.name && (
+                      <h2 className="mb-3 text-lg font-semibold break-words">
+                        {command.name}
+                      </h2>
+                    )
+                  )}
                   {!editing.command && (
                     <UseCommandBox
                       command={generatedCommand}

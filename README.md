@@ -9,7 +9,7 @@ CmdStack is a CLI command management solution designed to help developers avoid 
 CmdStack has the following features:
 
 -   **Hierarchical Organization:** Group similar commands into hierarchical folders by labelling them with tags
--   **Easy Search:** Search by command, tag or note, with the best matches first and tolerance for typos
+-   **Easy Search:** Search by name, command, tag or note, with the best matches first and tolerance for typos
 -   **Instant Execution:** Run your commands directly from both of our applications, allowing you to execute your commands efficiently in the terminal of your choice
 -   **Dynamic Command Customization** Increase the flexibility of your commands by dynamically customizing them using random value generation and interactive input
     -   _Random Value Generation:_ Forget about searching for online generators for random UUIDs, integers, or strings – CmdStack can dynamically generate random values within your commands on demand
@@ -112,6 +112,7 @@ Arguments:
   [COMMAND]  The command to add to your stack
 
 Options:
+      --name <NAME>  The name of the command
   -n, --note <NOTE>  Notes relating to the command
   -t, --tag <TAG>    The tag for the command
   -f, --favourite    Mark the command as favourite
@@ -137,7 +138,7 @@ Search for a command in your stack
 Usage: cmdstack search [OPTIONS] [COMMAND]
 
 Arguments:
-  [COMMAND]  The text used to search commands, tags and notes
+  [COMMAND]  The text used to search names, commands, tags and notes
 
 Options:
   -t, --tag <TAG>  The text used to filter by tag when searching

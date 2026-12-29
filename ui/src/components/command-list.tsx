@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn, summarizeCommand } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { invoke } from '@tauri-apps/api/core';
 import { useCommand, useCommands } from '@/use-command';
@@ -40,9 +40,16 @@ export function CommandList({ items }: CommandListProps) {
           <div className="flex w-full flex-col gap-1">
             <div className="flex items-center">
               <div className="truncate flex items-center gap-2">
-                <div className="truncate font-semibold">{item.command}</div>
+                <div className="truncate font-semibold">
+                  {item.name || summarizeCommand(item.command)}
+                </div>
               </div>
             </div>
+            {item.name && (
+              <div className="truncate font-robotomono text-xs">
+                {summarizeCommand(item.command)}
+              </div>
+            )}
           </div>
           {item.note && (
             <div className="line-clamp-2 text-xs text-muted-foreground">

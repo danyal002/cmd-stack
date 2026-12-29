@@ -37,6 +37,12 @@ pub fn print_internal_command_table(internal_command: &InternalCommand) {
     let mut table = Table::new();
     table.set_format(*format::consts::FORMAT_CLEAN);
 
+    if let Some(name) = &internal_command.name {
+        table.add_row(Row::new(vec![
+            Cell::new("Name:").with_style(Attr::Bold),
+            Cell::new(name),
+        ]));
+    }
     table.add_row(Row::new(vec![
         Cell::new("Command:").with_style(Attr::Bold),
         Cell::new(&internal_command.command),
