@@ -10,6 +10,7 @@ pub mod int;
 pub mod parser;
 pub mod populator;
 pub mod string;
+pub(crate) mod tokenizer;
 pub mod uuid;
 
 pub trait FromStrWithConfig: Sized {

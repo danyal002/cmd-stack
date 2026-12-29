@@ -1,10 +1,13 @@
 use data::dal::{InsertCommandError, SelectAllCommandsError};
 use data::models::{Command, InternalCommand};
 use itertools::interleave;
-use regex::Regex;
 use thiserror::Error;
 
-use crate::parameters::{ParameterError, parser::SerializableParameter};
+use crate::parameters::{
+    ParameterError,
+    parser::SerializableParameter,
+    tokenizer::{Token, tokenize},
+};
 use crate::{Logic, search::search};
 
 #[derive(Error, Debug)]
@@ -178,25 +181,38 @@ impl Logic {
     ///
     /// ex. 'git commit \"@{} @{wip}\"' becomes 'git commit \"@{1} @{2: wip}\"'
     pub fn index_parameters_for_display(&self, command: &str) -> (Vec<String>, Vec<String>) {
-        let param_regex = Regex::new(r"@\{[^}]*\}").unwrap();
-
         let mut indexed_params = Vec::new();
         let mut other_strs = Vec::new();
-        let mut last_end = 0;
+        let mut text = String::new();
 
-        for mat in param_regex.find_iter(command) {
+        for token in tokenize(command) {
+            let param = match token {
+                Token::Text(s) => {
+                    text.push_str(s);
+                    continue;
+                }
+                // Keep the backticks so that it is not mistaken for a numbered parameter
+                Token::Escaped(s) => {
+                    text.push_str(&format!("`{s}`"));
+                    continue;
+                }
+                Token::Parameter(s) => s,
+            };
+
             let param_num = indexed_params.len() + 1;
-            let indexed_param = match self.parse_parameter(mat.as_str().to_string()) {
+            let indexed_param = match self.parse_parameter(param.to_string()) {
                 Ok(SerializableParameter::Blank) => format!("@{{{param_num}}}"),
                 Ok(SerializableParameter::Default(p)) => format!("@{{{param_num}: {}}}", p.value),
-                _ => continue, // Everything else is displayed as is
+                // Everything else is displayed as is
+                _ => {
+                    text.push_str(param);
+                    continue;
+                }
             };
             indexed_params.push(indexed_param);
-
-            other_strs.push(command[last_end..mat.start()].to_string());
-            last_end = mat.end();
+            other_strs.push(std::mem::take(&mut text));
         }
-        other_strs.push(command[last_end..].to_string());
+        other_strs.push(text);
 
         (other_strs, indexed_params)
     }
@@ -605,5 +621,16 @@ mod tests {
         let (other_strs, params) = logic.index_parameters_for_display("a @{} @{int} @{b}");
         assert_eq!(other_strs, vec!["a ", " @{int} ", ""]);
         assert_eq!(params, vec!["@{1}", "@{2: b}"]);
+
+        // Escaped parameters are left as is, without the backticks
+        let command = "git diff `HEAD@{1}` @{main}".to_string();
+        let (generated, params) = logic.generate_parameters(command.clone(), vec![]).unwrap();
+        assert_eq!(generated, "git diff HEAD@{1} main");
+        assert_eq!(params, vec!["main"]);
+        let replaced = logic.replace_parameters(command.clone(), vec!["dev".to_string()]);
+        assert_eq!(replaced.unwrap(), "git diff HEAD@{1} dev");
+        let (other_strs, params) = logic.index_parameters_for_display(&command);
+        assert_eq!(other_strs, vec!["git diff `HEAD@{1}` ", ""]);
+        assert_eq!(params, vec!["@{1: main}"]);
     }
 }
