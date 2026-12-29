@@ -1,6 +1,7 @@
 import { atom, useAtom } from 'jotai';
 import { atomWithRefresh } from 'jotai/utils';
 import { invoke } from '@tauri-apps/api/core';
+import { startTransition, useCallback } from 'react';
 
 import { Command } from './types/command';
 import { SettingsConfig } from './types/config';
@@ -30,8 +31,15 @@ const commandsAtom = atomWithRefresh((get) => {
   );
 });
 
+// Refreshing suspends until the new data has loaded. This must be done in a transition so
+// that the current data is displayed in the meantime, instead of React unmounting the app.
+function useTransitionRefresh(refresh: () => void) {
+  return useCallback(() => startTransition(refresh), [refresh]);
+}
+
 export function useCommands() {
-  return useAtom(commandsAtom);
+  const [commands, refresh] = useAtom(commandsAtom);
+  return [commands, useTransitionRefresh(refresh)] as const;
 }
 
 const settingsAtom = atomWithRefresh((_get) => {
@@ -41,5 +49,6 @@ const settingsAtom = atomWithRefresh((_get) => {
 });
 
 export function useSettings() {
-  return useAtom(settingsAtom);
+  const [settings, refresh] = useAtom(settingsAtom);
+  return [settings, useTransitionRefresh(refresh)] as const;
 }

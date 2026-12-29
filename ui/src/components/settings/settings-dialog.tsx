@@ -2,7 +2,7 @@
 
 import { useSettings } from '@/use-command';
 import { Settings } from 'lucide-react';
-import { startTransition, Suspense } from 'react';
+import { Suspense } from 'react';
 import { ThemeToggle } from './theme-toggle';
 import { Nav } from '../nav';
 import {
@@ -23,16 +23,10 @@ interface SettingsDialogProps {
 export function SettingsDialog({ isCollapsed }: SettingsDialogProps) {
   const [_, refreshSettings] = useSettings();
 
-  function onDialogClick() {
-    startTransition(() => {
-      refreshSettings();
-    });
-  }
-
   return (
     <Suspense>
       <Dialog>
-        <DialogTrigger className="w-full" onClick={onDialogClick}>
+        <DialogTrigger className="w-full" onClick={refreshSettings}>
           <Nav
             isCollapsed={isCollapsed}
             links={[
