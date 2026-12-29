@@ -50,10 +50,12 @@ function SelectedCommand({ command }: { command: Command }) {
     /** The latest version which was saved successfully */
     confirmed: command,
     pendingCount: 0,
-    queue: Promise.resolve(),
+    queue: Promise.resolve(true),
   }).current;
   const [draft, setDraft] = useState(command.command);
   const hasUnsavedChanges = draft !== saved.command;
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
 
   const { parameters, problem, values, filled, setValue, regenerate } =
     useFilledCommand(draft);
@@ -75,13 +77,17 @@ function SelectedCommand({ command }: { command: Command }) {
     return () => setHasUnsavedChanges(false);
   }, [hasUnsavedChanges]);
 
-  /** Only changes the provided properties, and keeps the draft of the command separate */
-  function save(changes: Partial<Command>, problem?: string) {
+  /**
+   * Only changes the provided properties, and keeps the draft of the command separate.
+   * Returns whether it succeeded.
+   */
+  function save(changes: Partial<Command>, problem?: string): Promise<boolean> {
     setSaved((current) => ({ ...current, ...changes }));
 
     // Each save includes every property, so it has to know whether the previous one succeeded
     saves.pendingCount++;
-    saves.queue = saves.queue.then(async () => {
+    const result = saves.queue.then(async () => {
+      let isSaved = false;
       const newCommand = { ...saves.confirmed, ...changes };
       const { id, name, command, tag, note, favourite } = newCommand;
       try {
@@ -90,6 +96,7 @@ function SelectedCommand({ command }: { command: Command }) {
           command: { name, command, tag, note, favourite },
         });
         saves.confirmed = newCommand;
+        isSaved = true;
         toast({
           title: 'Command updated ✅ ',
           description: problem && `Not formatted: ${problem}`,
@@ -110,10 +117,13 @@ function SelectedCommand({ command }: { command: Command }) {
       }
       saves.pendingCount--;
       refreshCommands();
+      return isSaved;
     });
+    saves.queue = result;
+    return result;
   }
 
-  async function onSaveDraft() {
+  async function onSaveDraft({ keepEditing = false } = {}) {
     if (!hasUnsavedChanges || !draft.trim()) return;
 
     const { command: text, problem } = settings.format_on_save
@@ -121,7 +131,11 @@ function SelectedCommand({ command }: { command: Command }) {
       : { command: draft };
     // Keep anything that was typed while formatting
     setDraft((current) => (current === draft ? text : current));
-    save({ command: text }, problem);
+    const isSaved = await save({ command: text }, problem);
+    // Do not interrupt the user if they are still typing
+    if (isSaved && !keepEditing && latestDraft.current === text) {
+      setTab('filled');
+    }
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -130,7 +144,8 @@ function SelectedCommand({ command }: { command: Command }) {
 
     e.preventDefault();
     e.stopPropagation();
-    onSaveDraft();
+    // Cmd+S is often used while still editing
+    onSaveDraft({ keepEditing: e.key === 's' });
   }
 
   function onDiscard() {
@@ -169,8 +184,11 @@ function SelectedCommand({ command }: { command: Command }) {
               draft={draft}
               onChangeDraft={setDraft}
               hasUnsavedChanges={hasUnsavedChanges}
-              onSave={onSaveDraft}
-              onCancel={() => setDraft(saved.command)}
+              onSave={() => onSaveDraft()}
+              onCancel={() => {
+                setDraft(saved.command);
+                setTab('filled');
+              }}
               editorRef={editorRef}
               filled={tweaked ?? filled ?? { command: draft, values: [] }}
               onChangeFilled={(text) =>
