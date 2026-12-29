@@ -161,7 +161,7 @@ export function AddForm({
           className="px-2 text-muted-foreground"
         >
           <FileUp />
-          Open file
+          Add from file
         </Button>
         <input
           ref={fileInputRef}
