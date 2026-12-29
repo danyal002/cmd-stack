@@ -13,6 +13,14 @@ export function CommandList({ items }: CommandListProps) {
   const [command, setCommand] = useCommand();
   const [, refreshCommands] = useCommands();
 
+  if (items.length === 0) {
+    return (
+      <div className="p-4 text-center text-sm text-muted-foreground">
+        No commands found
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2 p-4 pt-0">
       {items.map((item) => (
