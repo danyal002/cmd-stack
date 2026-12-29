@@ -42,17 +42,17 @@ export function AddDialog({ tag }: AddDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger>
-        <Tooltip>
+      <Tooltip>
+        <DialogTrigger asChild>
           <TooltipTrigger asChild>
-            <Button variant="ghost" type="button" size="icon">
+            <Button variant="outline" type="button" size="icon">
               <Plus className="h-4 w-4" />
               <span className="sr-only">Add command</span>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Add command (⌘N)</TooltipContent>
-        </Tooltip>
-      </DialogTrigger>
+        </DialogTrigger>
+        <TooltipContent>Add command (⌘N)</TooltipContent>
+      </Tooltip>
       <DialogContent
         className="max-h-screen max-w-2xl overflow-y-auto"
         onEscapeKeyDown={(e) => {

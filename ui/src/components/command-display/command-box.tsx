@@ -2,7 +2,7 @@ import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { FilledCommand, Parameter } from '@/types/parameter';
 import { WandSparkles } from 'lucide-react';
-import { RefObject } from 'react';
+import { useRef } from 'react';
 import { CodeBar } from '../editor/code-bar';
 import { ScriptEditor, ScriptEditorHandle } from '../editor/script-editor';
 import { ScriptViewer } from '../editor/script-viewer';
@@ -22,7 +22,6 @@ interface CommandBoxProps {
   hasUnsavedChanges: boolean;
   onSave: () => void;
   onCancel: () => void;
-  editorRef: RefObject<ScriptEditorHandle | null>;
 
   filled: FilledCommand;
   /** Called when a single command is changed before running it, without saving the change */
@@ -44,7 +43,6 @@ export function CommandBox({
   hasUnsavedChanges,
   onSave,
   onCancel,
-  editorRef,
   filled,
   onChangeFilled,
   problem,
@@ -52,6 +50,8 @@ export function CommandBox({
   activeParameter,
   onClickParameter,
 }: CommandBoxProps) {
+  const editorRef = useRef<ScriptEditorHandle>(null);
+
   return (
     <div className="script-editor">
       <CodeBar>
@@ -64,7 +64,10 @@ export function CommandBox({
           </TabButton>
           <TabButton
             isActive={tab === 'edit'}
-            onClick={() => onChangeTab('edit')}
+            onClick={() => {
+              onChangeTab('edit');
+              editorRef.current?.focus();
+            }}
           >
             Edit
             {hasUnsavedChanges && (

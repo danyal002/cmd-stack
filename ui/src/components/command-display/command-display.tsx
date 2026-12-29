@@ -15,7 +15,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { RefreshCwIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { DiscardDialog } from '../discard-dialog';
-import { ScriptEditorHandle } from '../editor/script-editor';
 import { ScrollArea } from '../ui/scroll-area';
 import { Welcome } from '../welcome';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
@@ -37,7 +36,6 @@ function SelectedCommand({ command }: { command: Command }) {
   const setHasUnsavedChanges = useSetHasUnsavedChanges();
 
   const [tab, setTab] = useState<CommandTab>('filled');
-  const editorRef = useRef<ScriptEditorHandle>(null);
 
   /** What the user sees, including changes which are still being saved */
   const [saved, setSaved] = useState(command);
@@ -161,14 +159,7 @@ function SelectedCommand({ command }: { command: Command }) {
         onDiscard={onDiscard}
       />
       <div onKeyDownCapture={onKeyDown} className="flex h-screen flex-col">
-        <CommandDetails
-          command={saved}
-          onSave={save}
-          onEditCommand={() => {
-            setTab('edit');
-            editorRef.current?.focus();
-          }}
-        />
+        <CommandDetails command={saved} onSave={save} />
         <Separator />
         <ScrollArea className="flex-1">
           <div className="space-y-4 p-4">
@@ -184,7 +175,6 @@ function SelectedCommand({ command }: { command: Command }) {
                 setDraft(saved.command);
                 setTab('filled');
               }}
-              editorRef={editorRef}
               filled={tweaked ?? filled ?? { command: draft, values: [] }}
               onChangeFilled={(text) =>
                 setTweaked({ command: text, values: [] })
