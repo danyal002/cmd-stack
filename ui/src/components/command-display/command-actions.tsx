@@ -12,7 +12,6 @@ import { TERMINAL_NAMES } from '@/types/config';
 import { useSettings } from '@/use-command';
 import { invoke } from '@tauri-apps/api/core';
 import { ChevronDown, Copy, Play } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 interface CommandActionsProps {
   command: Command;
@@ -67,7 +66,11 @@ export function CommandActions({
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex shrink-0 items-center gap-1">
+      <Button type="button" variant="ghost" size="sm" onClick={onCopy}>
+        <Copy />
+        <span className="sr-only @md:not-sr-only">Copy</span>
+      </Button>
       <div className="flex">
         <Button
           type="button"
@@ -107,21 +110,6 @@ export function CommandActions({
           </DropdownMenu>
         )}
       </div>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="h-8 w-8"
-            onClick={onCopy}
-          >
-            <Copy />
-            <span className="sr-only">Copy command</span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Copy command</TooltipContent>
-      </Tooltip>
     </div>
   );
 }

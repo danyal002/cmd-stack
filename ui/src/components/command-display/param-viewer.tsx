@@ -9,6 +9,12 @@ interface ParamViewerProps {
   generatedValues: string[];
   blankParamValues: string[];
   setBlankParam: (index: number, value: string) => void;
+  onFocusParameter: (parameter: number | null) => void;
+}
+
+/** The id of the input for a parameter */
+export function parameterInputId(parameter: number): string {
+  return `parameter-${parameter}`;
 }
 
 export function ParamViewer({
@@ -16,9 +22,10 @@ export function ParamViewer({
   generatedValues,
   blankParamValues,
   setBlankParam,
+  onFocusParameter,
 }: ParamViewerProps) {
   return (
-    <div className="py-2 px-4 space-y-4 rounded-md border mb-4">
+    <div className="grid grid-cols-[fit-content(45%)_1fr] items-center gap-x-4 gap-y-3 text-sm">
       {parameters.map((parameter, index) => {
         if (isUserProvided(parameter)) {
           let blankIndex = parameters
@@ -28,7 +35,10 @@ export function ParamViewer({
           return (
             <BlankParam
               key={index}
+              id={parameterInputId(index)}
               setBlankParam={setBlankParam}
+              onFocus={() => onFocusParameter(index)}
+              onBlur={() => onFocusParameter(null)}
               blankIndex={blankIndex}
               label={parameter.name ?? unnamedLabel(parameters, index)}
               colour={parameterColour(parameters, index)}
@@ -74,8 +84,8 @@ interface ParamProps {
 
 function Param({ parameter, colour, generatedValue }: ParamProps) {
   return (
-    <div className="text-sm flex items-center">
-      <Label className="font-normal w-[200px]">
+    <>
+      <Label className="font-normal">
         {parameter.name && (
           <>
             <ParamName name={parameter.name} colour={colour} />{' '}
@@ -86,10 +96,10 @@ function Param({ parameter, colour, generatedValue }: ParamProps) {
           parameter.type == ParameterType.Int) &&
           `(Min: ${parameter.data.min.toString()}, Max: ${parameter.data.max.toString()})`}
       </Label>
-      <Label className="pl-3 py-[11px] flex-1 font-robotomono font-bold overflow-auto">
+      <div className="min-h-9 content-center px-3 font-robotomono font-semibold break-all">
         {generatedValue}
-      </Label>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -102,6 +112,9 @@ function ParamName({ name, colour }: { name: string; colour?: string }) {
 }
 
 interface BlankParamProps {
+  id: string;
+  onFocus: () => void;
+  onBlur: () => void;
   blankIndex: number;
   label: string;
   colour?: string;
@@ -111,6 +124,9 @@ interface BlankParamProps {
 }
 
 function BlankParam({
+  id,
+  onFocus,
+  onBlur,
   blankIndex,
   label,
   colour,
@@ -124,18 +140,21 @@ function BlankParam({
   }
 
   return (
-    <div className="text-sm flex items-center">
-      <Label className="font-normal w-[200px]">
+    <>
+      <Label htmlFor={id} className="font-normal">
         <ParamName name={label} colour={colour} />
       </Label>
       <Input
+        id={id}
+        onFocus={onFocus}
+        onBlur={onBlur}
         autoCapitalize="off"
         autoCorrect="off"
         placeholder={defaultValue ?? 'Fill in'}
         value={blankParamValue}
         onChange={onChange}
-        className="flex-1 font-robotomono placeholder:font-sans"
+        className="font-robotomono placeholder:font-sans"
       />
-    </div>
+    </>
   );
 }

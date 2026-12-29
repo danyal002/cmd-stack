@@ -24,4 +24,3 @@ serde = { version = "1.0.230", features = ["derive"] }
 logic = { path = "../../logic" }
 data = { path = "../../data" } 
 thiserror = "2.0.27"
-itertools = "0.16.0"

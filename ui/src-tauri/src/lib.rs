@@ -1,7 +1,6 @@
 use std::{path::PathBuf, sync::RwLock};
 
 use data::models::{Command, InternalCommand, is_script};
-use itertools::interleave;
 use logic::{
     Logic, LogicInitError,
     command::{
@@ -169,19 +168,6 @@ fn replace_parameters(
 ) -> Result<FilledCommand, UiError> {
     if let Ok(logic) = state.logic.write() {
         return Ok(logic.replace_parameters(command, param_values)?);
-    }
-    Err(UiError::Race)
-}
-
-#[tauri::command]
-fn index_blank_parameters(command: String, state: State<Ui>) -> Result<String, UiError> {
-    if let Ok(logic) = state.logic.read() {
-        let (other_strs, indexed_blank_params) = logic.index_parameters_for_display(&command);
-
-        let formatted_command: String = interleave(other_strs, indexed_blank_params)
-            .collect::<Vec<String>>()
-            .join("");
-        return Ok(formatted_command);
     }
     Err(UiError::Race)
 }
@@ -374,7 +360,6 @@ pub fn run() {
             replace_parameters,
             parse_parameters,
             analyze_parameters,
-            index_blank_parameters,
             update_command,
             search_commands,
             read_config,
