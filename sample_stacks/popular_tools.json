@@ -139,7 +139,7 @@
             "favourite": false
         },
         {
-            "command": "python3 -m venv @{.venv} && source @{.venv}/bin/activate",
+            "command": "python3 -m venv @{dir=.venv} && source @{dir}/bin/activate",
             "tag": "python/env",
             "note": "Create and activate a virtual environment",
             "favourite": false

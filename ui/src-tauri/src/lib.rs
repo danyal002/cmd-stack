@@ -9,7 +9,7 @@ use logic::{
         SearchCommandError, UpdateCommandError,
     },
     config::{Config, ConfigReadError, ConfigWriteError, UiDefaultTerminal},
-    parameters::{ParameterError, parser::SerializableParameter},
+    parameters::{ParameterError, parser::Parameter},
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -27,11 +27,11 @@ pub enum UiError {
     Parse(#[from] ParameterError),
     #[error("Failed to delete command")]
     DeleteCommand(#[from] DeleteCommandError),
-    #[error("Failed to add command")]
+    #[error(transparent)]
     AddCommand(#[from] AddCommandError),
     #[error("Failed to list commands")]
     ListCommand(#[from] ListCommandError),
-    #[error("Failed to update command")]
+    #[error(transparent)]
     UpdateCommand(#[from] UpdateCommandError),
     #[error("Failed to search command")]
     SearchCommand(#[from] SearchCommandError),
@@ -124,12 +124,9 @@ fn delete_command(command: DeleteCommand, state: State<Ui>) -> Result<(), UiErro
 }
 
 #[tauri::command]
-fn parse_parameters(
-    command: String,
-    state: State<Ui>,
-) -> Result<(Vec<String>, Vec<SerializableParameter>), UiError> {
+fn parse_parameters(command: String, state: State<Ui>) -> Result<Vec<Parameter>, UiError> {
     if let Ok(logic) = state.logic.write() {
-        return Ok(logic.parse_parameters(command)?);
+        return Ok(logic.parse_parameters(&command)?.parameters);
     }
     Err(UiError::Race)
 }

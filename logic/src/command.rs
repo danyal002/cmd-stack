@@ -1,10 +1,10 @@
 use data::dal::{InsertCommandError, SelectAllCommandsError};
 use data::models::{Command, InternalCommand};
-use itertools::interleave;
 use thiserror::Error;
 
 use crate::parameters::{
     ParameterError,
+    named::Definitions,
     parser::SerializableParameter,
     tokenizer::{Token, tokenize},
 };
@@ -67,7 +67,7 @@ impl Logic {
             return Err(AddCommandError::EmptyInput);
         }
 
-        self.parse_parameters(command.command.clone())?;
+        self.parse_parameters(&command.command)?;
 
         self.dal.insert_command(command).await?;
 
@@ -130,7 +130,7 @@ impl Logic {
             return Err(UpdateCommandError::EmptyInput);
         }
 
-        self.parse_parameters(new_command_props.command.clone())?;
+        self.parse_parameters(&new_command_props.command)?;
 
         self.dal
             .update_command(command_id, new_command_props)
@@ -153,39 +153,35 @@ impl Logic {
         command: String,
         blank_param_values: Vec<String>,
     ) -> Result<(String, Vec<String>), ParameterError> {
-        let (non_parameter_strs, parameters) = self.parse_parameters(command)?;
-        self.populate_parameters(non_parameter_strs, parameters, blank_param_values, None)
+        let command = self.parse_parameters(&command)?;
+        self.populate_parameters(&command, blank_param_values, None)
     }
 
     /// Handles the replacement of parameters for a command
+    ///
+    /// Named parameters have a single value, regardless of how often they are used
     pub fn replace_parameters(
         &self,
         command: String,
         param_values: Vec<String>,
     ) -> Result<String, ParameterError> {
-        let (non_parameter_strs, parameters) = self.parse_parameters(command)?;
-
-        if parameters.len() != param_values.len() {
-            return Err(ParameterError::MissingParamValues(
-                param_values.len().to_string(),
-                parameters.len().to_string(),
-            ));
-        }
-
-        Ok(interleave(non_parameter_strs, param_values)
-            .collect::<Vec<String>>()
-            .join(""))
+        self.parse_parameters(&command)?.fill(&param_values)
     }
 
     /// Numbers the parameters that the user fills in, so they can be located in the command
     ///
-    /// ex. 'git commit \"@{} @{wip}\"' becomes 'git commit \"@{1} @{2: wip}\"'
+    /// ex. 'git commit \"@{} @{wip}\"' becomes 'git commit \"@{1} @{2: wip}\"'.
+    /// Named parameters are not numbered since they can be located by their name.
     pub fn index_parameters_for_display(&self, command: &str) -> (Vec<String>, Vec<String>) {
         let mut indexed_params = Vec::new();
         let mut other_strs = Vec::new();
         let mut text = String::new();
+        let mut param_num = 0;
 
-        for token in tokenize(command) {
+        let tokens = tokenize(command);
+        let definitions = Definitions::new(&tokens);
+
+        for token in tokens {
             let param = match token {
                 Token::Text(s) => {
                     text.push_str(s);
@@ -199,10 +195,17 @@ impl Logic {
                 Token::Parameter(s) => s,
             };
 
-            let param_num = indexed_params.len() + 1;
-            let indexed_param = match self.parse_parameter(param.to_string()) {
-                Ok(SerializableParameter::Blank) => format!("@{{{param_num}}}"),
-                Ok(SerializableParameter::Default(p)) => format!("@{{{param_num}: {}}}", p.value),
+            let (name, unnamed_param) = definitions.resolve(param);
+            let indexed_param = match (name, self.parse_parameter(unnamed_param)) {
+                (Some(_), Ok(p)) if p.is_user_provided() => param.to_string(),
+                (None, Ok(SerializableParameter::Blank)) => {
+                    param_num += 1;
+                    format!("@{{{param_num}}}")
+                }
+                (None, Ok(SerializableParameter::Default(p))) => {
+                    param_num += 1;
+                    format!("@{{{param_num}: {}}}", p.value)
+                }
                 // Everything else is displayed as is
                 _ => {
                     text.push_str(param);
@@ -632,5 +635,54 @@ mod tests {
         let (other_strs, params) = logic.index_parameters_for_display(&command);
         assert_eq!(other_strs, vec!["git diff `HEAD@{1}` ", ""]);
         assert_eq!(params, vec!["@{1: main}"]);
+    }
+
+    #[test]
+    fn test_named_parameters() {
+        let tmp_dir = TempDir::new().unwrap();
+        let path = tmp_dir.path().join("test.sqlite");
+        let dal = SqliteDal::new_with_custom_path(path.to_string_lossy().into_owned()).unwrap();
+        let logic = Logic::new(dal).unwrap();
+        let strings = |values: &[&str]| values.iter().map(|v| v.to_string()).collect::<Vec<_>>();
+        let generate = |command: &str, values: &[&str]| {
+            logic.generate_parameters(command.to_string(), strings(values))
+        };
+
+        // A single value is used everywhere, including before the definition
+        let command = "@{app}:@{tag=latest} @{} @{app=} @{tag=latest} @{tag}";
+        let (generated, params) = generate(command, &["web", "", "x"]).unwrap();
+        assert_eq!(generated, "web:latest x web latest latest");
+        assert_eq!(params, vec!["web", "latest", "x"]);
+
+        let replaced = logic.replace_parameters(command.to_string(), strings(&["a", "b", "c"]));
+        assert_eq!(replaced.unwrap(), "a:b c a b b");
+
+        // Random values are also reused
+        let (generated, params) = generate("@{id=uuid} @{id} @{uuid}", &[]).unwrap();
+        assert_eq!(params.len(), 2);
+        assert_eq!(generated, format!("{0} {0} {1}", params[0], params[1]));
+        assert_ne!(params[0], params[1]);
+
+        // Without a definition, it is a default value
+        assert_eq!(generate("@{app}", &[]).unwrap().0, "app");
+        assert_eq!(
+            generate("`@{app=web}` @{app}", &[]).unwrap().0,
+            "@{app=web} app"
+        );
+
+        for (invalid, error) in [
+            ("@{a=1} @{a=2}", "`a` is defined more than once"),
+            ("@{int=5}", "`int` is a parameter type"),
+            ("@{a=int[5,1]}", "Invalid Parameter"),
+        ] {
+            let message = generate(invalid, &[]).unwrap_err().to_string();
+            assert!(message.starts_with(error), "{invalid}: {message}");
+        }
+
+        // Only parameters without a name are numbered
+        let (other_strs, params) =
+            logic.index_parameters_for_display("@{a=1} @{} @{a} @{id=uuid} @{b}");
+        assert_eq!(params, vec!["@{a=1}", "@{1}", "@{a}", "@{2: b}"]);
+        assert_eq!(other_strs, vec!["", " ", " ", " @{id=uuid} ", ""]);
     }
 }

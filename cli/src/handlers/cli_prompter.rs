@@ -8,7 +8,7 @@ use cli_clipboard::{ClipboardContext, ClipboardProvider};
 use data::models::Command;
 use inquire::{InquireError, Select, Text};
 use itertools::interleave;
-use logic::parameters::parser::SerializableParameter;
+use logic::parameters::parser::{Parameter, SerializableParameter};
 use prettytable::{Cell, Row, Table, format};
 use termion::terminal_size;
 use thiserror::Error;
@@ -194,19 +194,24 @@ impl Cli {
 
     pub fn fill_blank_params(
         &self,
-        parsed_params: &[SerializableParameter],
+        parsed_params: &[Parameter],
     ) -> Result<Vec<String>, PromptUserForCommandSelectionError> {
         Output::BlankParameter.print();
         let mut blank_index = 0;
         let blank_param_values: Vec<String> = parsed_params
             .iter()
-            .filter(|param| param.is_user_provided())
+            .filter(|param| param.kind.is_user_provided())
             .map(|param| {
-                blank_index += 1;
-                let prompt_text =
-                    format_output(&format!("<bold>Fill in @{{{}}}:</bold>", blank_index));
+                let label = match &param.name {
+                    Some(name) => name.clone(),
+                    None => {
+                        blank_index += 1;
+                        format!("@{{{blank_index}}}")
+                    }
+                };
+                let prompt_text = format_output(&format!("<bold>Fill in {label}:</bold>"));
                 let prompt = Text::new(&prompt_text);
-                match param {
+                match &param.kind {
                     // The default is used if the user presses enter without typing
                     SerializableParameter::Default(p) => prompt.with_default(&p.value).prompt(),
                     _ => prompt.prompt(),

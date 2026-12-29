@@ -28,12 +28,21 @@ One of the standout features of CmdStack is its ability to dynamically customize
     -   **UUID:** `@{uuid}`
 -   **Blank Parameter:** `@{}` (For interactive input)
 -   **Default Parameter:** `@{hello}` (For interactive input, using `hello` if nothing is entered)
+-   **Named Parameter:** `@{name=hello}` (Can be used again with `@{name}`)
 
 For non-blank parameters, CmdStack will dynamically substitute placeholders with random strings, integers, booleans, etc. in the selected command.
 
 For blank parameters, you will be asked for input when selecting a command. The inputs you provide will replace the blank parameter in the command.
 
 For default parameters, you will also be asked for input, but you can leave it empty to use the default value. The parameter type names (`string`, `int`, `bool` and `uuid`), as well as `boolean`, are reserved and cannot be used as default values. A default value cannot contain `}`.
+
+To use the same value more than once, give the parameter a name. You are only asked for it once:
+
+```
+docker build -t @{app=}:@{version=latest} . && docker push @{app}:@{version}
+```
+
+Any parameter can be named by adding `name=` before it, such as `@{id=uuid}`, `@{port=int[3000,3999]}`, or `@{app=}` for a blank parameter. Names can contain letters, numbers, `_` and `-`, and cannot be a reserved name. If a name is not defined in the command, `@{name}` is a default parameter.
 
 If your command contains `@{...}` that is not a parameter, such as a git ref, wrap the word in backticks. The backticks are removed from the resultant command:
 

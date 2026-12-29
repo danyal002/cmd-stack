@@ -7,6 +7,7 @@ pub mod blank;
 pub mod boolean;
 pub mod default;
 pub mod int;
+pub(crate) mod named;
 pub mod parser;
 pub mod populator;
 pub mod string;
@@ -27,6 +28,10 @@ pub enum ParameterError {
     TypeParsing(String, String),
     #[error("Invalid Parameter")]
     InvalidParameter,
+    #[error("`{0}` is a parameter type and cannot be used as a name")]
+    ReservedName(String),
+    #[error("`{0}` is defined more than once with different values")]
+    ConflictingDefinitions(String),
     #[error("Invalid regex pattern: {0} Error: {1}")]
     InvalidRegex(String, String),
     #[error("Invalid (min,max): ({0},{1}) provided")]
