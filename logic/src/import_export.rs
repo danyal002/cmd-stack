@@ -10,7 +10,7 @@ use std::{
 };
 use thiserror::Error;
 
-use crate::{Logic, command::normalize_name};
+use crate::{Logic, command::normalize};
 
 #[derive(Debug, Serialize, Deserialize)]
 struct ImportExportFormat {
@@ -60,7 +60,7 @@ impl Logic {
         let json_string =
             fs::read_to_string(import_file_path).map_err(|e| ImportError::Read(e.to_string()))?;
         let mut import_data: ImportExportFormat = serde_json::from_str(&json_string)?;
-        import_data.commands.iter_mut().for_each(normalize_name);
+        import_data.commands.iter_mut().for_each(normalize);
 
         let num_commands = self
             .dal

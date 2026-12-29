@@ -59,11 +59,28 @@ pub struct SearchCommandArgs {
     pub favourites_only: bool,
 }
 
-/// Ensures that the name is on a single line, and is None if it is blank
-pub(crate) fn normalize_name(command: &mut InternalCommand) {
+/// Ensures that the name is on a single line, and is None if it is blank. Also removes the
+/// blank lines around the command, which would otherwise be typed into the terminal.
+pub(crate) fn normalize(command: &mut InternalCommand) {
+    command.command = trim_blank_lines(&command.command).to_string();
+
     let name = command.name.take().unwrap_or_default();
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     command.name = Some(name).filter(|n| !n.is_empty());
+}
+
+/// Keeps the whitespace at the start of the first line, since it can be significant
+fn trim_blank_lines(text: &str) -> &str {
+    if text.trim().is_empty() {
+        return "";
+    }
+    let content_start = text.len() - text.trim_start().len();
+    let content_end = text.trim_end().len();
+    let start = text[..content_start].rfind('\n').map_or(0, |i| i + 1);
+    let end = text[content_end..]
+        .find('\n')
+        .map_or(text.len(), |i| content_end + i);
+    text[start..end].trim_end_matches('\r')
 }
 
 impl Logic {
@@ -76,7 +93,7 @@ impl Logic {
 
         self.parse_parameters(&command.command)?;
 
-        normalize_name(&mut command);
+        normalize(&mut command);
         Ok(self.dal.insert_command(command).await?)
     }
 
@@ -138,7 +155,7 @@ impl Logic {
 
         self.parse_parameters(&new_command_props.command)?;
 
-        normalize_name(&mut new_command_props);
+        normalize(&mut new_command_props);
         self.dal
             .update_command(command_id, new_command_props)
             .await?;
@@ -703,6 +720,21 @@ mod tests {
     }
 
     #[test]
+    fn test_trim_blank_lines() {
+        for (text, expected) in [
+            ("ls", "ls"),
+            ("ls\n", "ls"),
+            ("\n  \r\n ls -la \n\t\n\n", " ls -la "),
+            ("\n\ncd a\n\n  ls\n\n", "cd a\n\n  ls"),
+            ("a\r\nb\r\n", "a\r\nb"),
+            ("\n \n", ""),
+            ("", ""),
+        ] {
+            assert_eq!(trim_blank_lines(text), expected, "{text:?}");
+        }
+    }
+
+    #[test]
     fn test_normalize_name() {
         for (name, expected) in [
             (None, None),
@@ -716,7 +748,7 @@ mod tests {
                 note: None,
                 favourite: false,
             };
-            normalize_name(&mut command);
+            normalize(&mut command);
             assert_eq!(command.name.as_deref(), expected);
         }
     }

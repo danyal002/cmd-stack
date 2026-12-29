@@ -16,7 +16,6 @@ import {
   Annotation,
   Compartment,
   EditorState,
-  Text,
   StateCommand,
 } from '@codemirror/state';
 import {
@@ -34,15 +33,6 @@ import { isPython, language, syntaxColours } from './syntax';
 /** For a single command, tab moves to the next field instead */
 function ifScript(command: StateCommand): StateCommand {
   return (target) => target.state.doc.lines > 1 && command(target);
-}
-
-/** The parts which depend on the text */
-function dynamicExtensions(doc: Text, alwaysNumberLines: boolean) {
-  return [
-    // A single command does not need line numbers
-    alwaysNumberLines || doc.lines > 1 ? lineNumbers() : [],
-    language(doc),
-  ];
 }
 
 /** Marks changes which come from the `value` prop, rather than the user */
@@ -107,14 +97,15 @@ export function ScriptEditor({
   onChangeRef.current = onChange;
 
   useEffect(() => {
-    const dynamic = new Compartment();
+    const languageCompartment = new Compartment();
     const doc = EditorState.create({ doc: value }).doc;
 
     const view = new EditorView({
       parent: parentRef.current!,
       doc,
       extensions: [
-        dynamic.of(dynamicExtensions(doc, !isEmbedded)),
+        lineNumbers(),
+        languageCompartment.of(language(doc)),
         parameters,
         history(),
         drawSelection(),
@@ -145,14 +136,9 @@ export function ScriptEditor({
 
           const { doc: oldDoc } = update.startState;
           const { doc: newDoc } = update.state;
-          if (
-            oldDoc.lines > 1 !== newDoc.lines > 1 ||
-            isPython(oldDoc) !== isPython(newDoc)
-          ) {
+          if (isPython(oldDoc) !== isPython(newDoc)) {
             update.view.dispatch({
-              effects: dynamic.reconfigure(
-                dynamicExtensions(newDoc, !isEmbedded),
-              ),
+              effects: languageCompartment.reconfigure(language(newDoc)),
             });
           }
           if (!update.transactions.some((t) => t.annotation(isExternal))) {
