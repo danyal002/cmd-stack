@@ -14,6 +14,7 @@ import { invoke } from '@tauri-apps/api/core';
 
 export function TerminalToggle() {
   const [settings, refreshSettings] = useSettings();
+  const terminal = settings.default_terminal ?? DefaultTerminal.Terminal;
 
   function setTerminal(terminal: DefaultTerminal) {
     settings.default_terminal = terminal;
@@ -38,19 +39,19 @@ export function TerminalToggle() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" className="w-24">
-          {settings.default_terminal == DefaultTerminal.Terminal && (
+          {terminal == DefaultTerminal.Terminal && (
             <>
               <SquareTerminal />
               <div className="ml-auto">Terminal</div>
             </>
           )}
-          {settings.default_terminal == DefaultTerminal.Iterm && (
+          {terminal == DefaultTerminal.Iterm && (
             <>
               <DollarSign />
               <div className="ml-auto">iTerm</div>
             </>
           )}
-          {settings.default_terminal == DefaultTerminal.Ghostty && (
+          {terminal == DefaultTerminal.Ghostty && (
             <>
               <Ghost />
               <div className="ml-auto">Ghostty</div>

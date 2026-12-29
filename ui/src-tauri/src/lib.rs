@@ -205,6 +205,11 @@ fn read_config(state: State<Ui>) -> Result<Config, UiError> {
 }
 
 #[tauri::command]
+fn installed_terminals() -> Vec<UiDefaultTerminal> {
+    UiDefaultTerminal::installed()
+}
+
+#[tauri::command]
 fn write_config(config: Config, state: State<Ui>) -> Result<(), UiError> {
     if let Ok(mut logic) = state.logic.write() {
         logic.config = config;
@@ -288,7 +293,7 @@ fn execute_in_terminal(
     state: State<Ui>,
 ) -> Result<(), UiError> {
     let terminal = match state.logic.read() {
-        Ok(logic) => logic.config.default_terminal,
+        Ok(logic) => logic.config.default_terminal.unwrap_or_default(),
         Err(_) => return Err(UiError::Race),
     };
 
@@ -364,6 +369,7 @@ pub fn run() {
             search_commands,
             read_config,
             write_config,
+            installed_terminals,
             update_command_last_used,
             execute_in_terminal,
             format_script

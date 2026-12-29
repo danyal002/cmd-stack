@@ -29,7 +29,8 @@ export type SettingsConfig = {
   param_int_range_min: number;
   param_int_range_max: number;
   application_theme: ApplicationTheme;
-  default_terminal: DefaultTerminal;
+  /** Not set if the user has not chosen one yet */
+  default_terminal?: DefaultTerminal;
   format_on_save: boolean;
   format_on_cli_add: boolean;
 };
