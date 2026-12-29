@@ -1,24 +1,17 @@
 import { Command } from '@/types/command';
 import { format, formatDistanceToNow } from 'date-fns';
-import { Pencil } from 'lucide-react';
 import { Fragment } from 'react';
 import { RemoveDialog } from '../remove-dialog';
 import { Badge } from '../ui/badge';
-import { Button } from '../ui/button';
 import { EditableText } from '../ui/editable-text';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 interface CommandDetailsProps {
   command: Command;
   onSave: (changes: Partial<Command>) => void;
-  onEditCommand: () => void;
 }
 
-export function CommandDetails({
-  command,
-  onSave,
-  onEditCommand,
-}: CommandDetailsProps) {
+export function CommandDetails({ command, onSave }: CommandDetailsProps) {
   return (
     <div className="flex items-start gap-2 p-4 pr-2 pb-3">
       {/* The text has padding, so that it can be highlighted */}
@@ -75,23 +68,7 @@ export function CommandDetails({
           )}
         </div>
       </div>
-      <div className="flex shrink-0">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              type="button"
-              size="icon"
-              onClick={onEditCommand}
-            >
-              <Pencil className="h-4 w-4" />
-              <span className="sr-only">Edit command</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Edit command</TooltipContent>
-        </Tooltip>
-        <RemoveDialog command={command} />
-      </div>
+      <RemoveDialog command={command} />
     </div>
   );
 }

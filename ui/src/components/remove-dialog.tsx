@@ -9,6 +9,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { toast } from '@/hooks/use-toast';
+import { summarizeCommand } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { useCommand, useCommands } from '@/use-command';
 import { invoke } from '@tauri-apps/api/core';
@@ -17,7 +18,7 @@ import { useState } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 interface RemoveDialogProps {
-  command: Command | null;
+  command: Command;
 }
 
 export function RemoveDialog({ command }: RemoveDialogProps) {
@@ -26,11 +27,11 @@ export function RemoveDialog({ command }: RemoveDialogProps) {
   const [open, setOpen] = useState(false);
 
   function onDelete() {
-    invoke('delete_command', { command: { id: command?.id } })
+    invoke('delete_command', { command: { id: command.id } })
       .then((res) => {
         console.log(res);
         toast({
-          title: 'Command removed ✅',
+          title: 'Command deleted ✅',
         });
 
         refreshCommands();
@@ -47,32 +48,40 @@ export function RemoveDialog({ command }: RemoveDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger disabled={!command}>
-        <Tooltip>
+      <Tooltip>
+        <DialogTrigger asChild>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
               type="button"
               size="icon"
-              disabled={!command}
+              className="shrink-0 text-muted-foreground hover:text-red-500"
             >
               <Trash2 className="h-4 w-4" />
-              <span className="sr-only">Move to trash</span>
+              <span className="sr-only">Delete</span>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Move to trash</TooltipContent>
-        </Tooltip>
-      </DialogTrigger>
+        </DialogTrigger>
+        <TooltipContent>Delete</TooltipContent>
+      </Tooltip>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Confirm Deletion</DialogTitle>
-          <DialogDescription>
-            Are you sure you want to permanently delete this command? This
-            action cannot be undone.
-          </DialogDescription>
+          <DialogTitle className="leading-snug wrap-anywhere">
+            Delete “{command.name || summarizeCommand(command.command)}”?
+          </DialogTitle>
+          <DialogDescription>This cannot be undone.</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button onClick={onDelete}>Confirm</Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button type="button" variant="destructive" onClick={onDelete}>
+            Delete
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
