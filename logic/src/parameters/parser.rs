@@ -1,3 +1,4 @@
+use itertools::interleave;
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
@@ -7,6 +8,7 @@ use super::{
     boolean::BooleanParameter,
     default::DefaultParameter,
     int::IntParameter,
+    named::Definitions,
     populator::RandomNumberGenerator,
     string::StringParameter,
     tokenizer::{Token, tokenize},
@@ -32,6 +34,40 @@ impl SerializableParameter {
     }
 }
 
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Parameter {
+    /// The name is None for parameters which are only used once. ex. `@{hello}`
+    pub name: Option<String>,
+    #[serde(flatten)]
+    pub kind: SerializableParameter,
+}
+
+/// A command split into its parameters and the text around them
+#[derive(Debug)]
+pub struct ParsedCommand {
+    /// The text before, between and after the places where parameters are used
+    pub(super) text: Vec<String>,
+    /// The parameter used in each gap between the text, as an index into `parameters`
+    pub(super) gaps: Vec<usize>,
+    /// Named parameters are only included once, regardless of how often they are used
+    pub parameters: Vec<Parameter>,
+}
+
+impl ParsedCommand {
+    /// Builds the command using a value for each of the `parameters`
+    pub fn fill(&self, values: &[String]) -> Result<String, ParameterError> {
+        if self.parameters.len() != values.len() {
+            return Err(ParameterError::MissingParamValues(
+                values.len().to_string(),
+                self.parameters.len().to_string(),
+            ));
+        }
+
+        let values = self.gaps.iter().map(|i| values[*i].as_str());
+        Ok(interleave(self.text.iter().map(String::as_str), values).collect())
+    }
+}
+
 impl GenerateRandomValues for SerializableParameter {
     fn generate_random_value(&self, rng: &mut dyn RandomNumberGenerator) -> String {
         match self {
@@ -46,29 +82,43 @@ impl GenerateRandomValues for SerializableParameter {
 }
 
 impl Logic {
-    pub fn parse_parameters(
-        &self,
-        command: String,
-    ) -> Result<(Vec<String>, Vec<SerializableParameter>), ParameterError> {
-        let mut parameters = Vec::new();
-        let mut non_parameter_strs = Vec::new();
-        let mut text = String::new();
+    pub fn parse_parameters(&self, command: &str) -> Result<ParsedCommand, ParameterError> {
+        let tokens = tokenize(command);
+        let definitions = Definitions::new(&tokens);
+        definitions.validate(&tokens)?;
 
-        for token in tokenize(&command) {
-            match token {
-                Token::Text(s) | Token::Escaped(s) => text.push_str(s),
-                Token::Parameter(s) => {
-                    parameters.push(self.parse_parameter(s.to_owned())?);
-                    non_parameter_strs.push(std::mem::take(&mut text));
+        let mut parameters: Vec<Parameter> = Vec::new();
+        let mut gaps = Vec::new();
+        let mut text = vec![String::new()];
+
+        for token in tokens {
+            let parameter = match token {
+                Token::Text(s) | Token::Escaped(s) => {
+                    text.last_mut().unwrap().push_str(s);
+                    continue;
                 }
+                Token::Parameter(s) => s,
+            };
+            let (name, unnamed_parameter) = definitions.resolve(parameter);
+
+            let existing = parameters
+                .iter()
+                .position(|p| name.is_some() && p.name.as_deref() == name);
+            gaps.push(existing.unwrap_or(parameters.len()));
+            if existing.is_none() {
+                parameters.push(Parameter {
+                    name: name.map(str::to_string),
+                    kind: self.parse_parameter(unnamed_parameter)?,
+                });
             }
+            text.push(String::new());
         }
-        non_parameter_strs.push(text);
 
-        // There should be a parameter for each "gap" between strings
-        assert_eq!(non_parameter_strs.len() - 1, parameters.len());
-
-        Ok((non_parameter_strs, parameters))
+        Ok(ParsedCommand {
+            text,
+            gaps,
+            parameters,
+        })
     }
 
     pub(crate) fn parse_parameter(
@@ -102,36 +152,46 @@ impl Logic {
 
 #[cfg(test)]
 mod tests {
-    use crate::{Logic, parameters::parser::SerializableParameter};
+    use crate::{
+        Logic,
+        parameters::parser::{ParsedCommand, SerializableParameter},
+    };
 
     #[test]
     fn test_parse_parameters_no_parameter() {
         let logic = Logic::try_default().unwrap();
 
-        let ret = logic.parse_parameters("cmd @ @email @wadsf @test {} @".to_string());
+        let ret = logic.parse_parameters("cmd @ @email @wadsf @test {} @");
         assert!(ret.is_ok());
-        let (non_parameter_strings, parameters) = ret.unwrap();
+        let ParsedCommand {
+            text, parameters, ..
+        } = ret.unwrap();
         assert_eq!(parameters.len(), 0);
-        assert_eq!(
-            non_parameter_strings,
-            vec!["cmd @ @email @wadsf @test {} @".to_string()]
-        );
+        assert_eq!(text, vec!["cmd @ @email @wadsf @test {} @".to_string()]);
     }
 
     #[test]
     fn test_parse_parameters() {
         let logic = Logic::try_default().unwrap();
 
-        let ret = logic.parse_parameters("cmd @{bool} @{int} @{string} @{}".to_string());
+        let ret = logic.parse_parameters("cmd @{bool} @{int} @{string} @{}");
         assert!(ret.is_ok());
-        let (non_parameter_strings, parameters) = ret.unwrap();
+        let ParsedCommand {
+            text, parameters, ..
+        } = ret.unwrap();
         assert_eq!(parameters.len(), 4);
-        assert!(matches!(parameters[0], SerializableParameter::Boolean(_)));
-        assert!(matches!(parameters[1], SerializableParameter::Int(_)));
-        assert!(matches!(parameters[2], SerializableParameter::String(_)));
-        assert!(matches!(parameters[3], SerializableParameter::Blank));
+        assert!(matches!(
+            parameters[0].kind,
+            SerializableParameter::Boolean(_)
+        ));
+        assert!(matches!(parameters[1].kind, SerializableParameter::Int(_)));
+        assert!(matches!(
+            parameters[2].kind,
+            SerializableParameter::String(_)
+        ));
+        assert!(matches!(parameters[3].kind, SerializableParameter::Blank));
         assert_eq!(
-            non_parameter_strings,
+            text,
             vec![
                 "cmd ".to_string(),
                 " ".to_string(),

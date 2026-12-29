@@ -8,10 +8,7 @@ use crate::{
     outputs::spacing,
 };
 use inquire::InquireError;
-use logic::{
-    command::{SearchCommandArgs, SearchCommandError},
-    parameters::parser::SerializableParameter,
-};
+use logic::command::{SearchCommandArgs, SearchCommandError};
 use std::{os::unix::process::CommandExt, process::Command};
 use thiserror::Error;
 
@@ -56,26 +53,21 @@ impl Cli {
 
         let user_selection = self.prompt_user_for_command_selection(search_results)?;
 
-        let (non_param_strings, parsed_params) = self
+        let command = self
             .logic
-            .parse_parameters(user_selection.internal_command.command.clone())?;
+            .parse_parameters(&user_selection.internal_command.command)?;
 
-        let has_blank_params = parsed_params
-            .iter()
-            .any(SerializableParameter::is_user_provided);
+        let has_blank_params = command.parameters.iter().any(|p| p.kind.is_user_provided());
         let blank_param_values = if has_blank_params {
-            self.fill_blank_params(&parsed_params)?
+            self.fill_blank_params(&command.parameters)?
         } else {
             spacing();
             Vec::new()
         };
 
-        let (text_to_copy, _) = self.logic.populate_parameters(
-            non_param_strings,
-            parsed_params,
-            blank_param_values,
-            None,
-        )?;
+        let (text_to_copy, _) =
+            self.logic
+                .populate_parameters(&command, blank_param_values, None)?;
 
         // Prompt the user to edit the generated command
         let user_edited_cmd = self.prompt_user_for_command_edit(&text_to_copy)?;

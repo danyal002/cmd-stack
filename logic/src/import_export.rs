@@ -106,7 +106,7 @@ mod tests {
 
             for command in &commands {
                 let command = &command.internal_command.command;
-                let parsed = logic.parse_parameters(command.clone());
+                let parsed = logic.parse_parameters(command);
                 assert!(parsed.is_ok(), "{}: {command}", file.display());
             }
 

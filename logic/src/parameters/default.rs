@@ -3,9 +3,9 @@ use std::str::FromStr;
 
 use super::ParameterError;
 
-/// Names which cannot be used as a default value. "boolean" is not a parameter type, but is
+/// Names which cannot be used as a default value or to name a parameter. "boolean" is not a parameter type, but is
 /// reserved because it was one before `@{bool}`, and is most likely a mistake
-const RESERVED_NAMES: [&str; 5] = ["string", "int", "bool", "boolean", "uuid"];
+pub(super) const RESERVED_NAMES: [&str; 5] = ["string", "int", "bool", "boolean", "uuid"];
 
 /// A parameter filled in by the user which falls back to a default value. ex. `@{hello}`
 #[derive(Serialize, Deserialize, Debug, PartialEq)]

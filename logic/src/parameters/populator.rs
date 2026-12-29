@@ -1,6 +1,9 @@
 use rand::{RngExt, rngs::ThreadRng};
 
-use super::{GenerateRandomValues, ParameterError, parser::SerializableParameter};
+use super::{
+    GenerateRandomValues, ParameterError,
+    parser::{ParsedCommand, SerializableParameter},
+};
 use crate::Logic;
 
 pub trait RandomNumberGenerator {
@@ -16,8 +19,7 @@ impl RandomNumberGenerator for ThreadRng {
 impl Logic {
     pub fn populate_parameters(
         &self,
-        non_parameter_strs: Vec<String>,
-        parameters: Vec<SerializableParameter>,
+        command: &ParsedCommand,
         blank_parameter_values: Vec<String>,
         rng: Option<Box<dyn RandomNumberGenerator>>,
     ) -> Result<(String, Vec<String>), ParameterError> {
@@ -27,45 +29,39 @@ impl Logic {
             Box::new(ThreadRng::default())
         };
 
-        // Build the string by generating parameters
-        let mut generated_result = String::new();
         let mut generated_parameters = Vec::new();
         let mut blank_parameters_used_index = 0;
 
-        for (i, other_string) in non_parameter_strs.iter().enumerate() {
-            generated_result.push_str(other_string);
-
-            if i < non_parameter_strs.len() - 1 {
-                let generated_value = match &parameters[i] {
-                    SerializableParameter::Blank => {
-                        if blank_parameters_used_index < blank_parameter_values.len() {
-                            let user_val =
-                                blank_parameter_values[blank_parameters_used_index].clone();
-                            blank_parameters_used_index += 1;
-                            user_val
-                        } else {
-                            let total_blank_params_needed =
-                                parameters.iter().filter(|p| p.is_user_provided()).count();
-                            return Err(ParameterError::MissingBlankParamValues(
+        for parameter in &command.parameters {
+            let generated_value = match &parameter.kind {
+                SerializableParameter::Blank => {
+                    let user_val = blank_parameter_values
+                        .get(blank_parameters_used_index)
+                        .ok_or_else(|| {
+                            let total_blank_params_needed = command
+                                .parameters
+                                .iter()
+                                .filter(|p| p.kind.is_user_provided())
+                                .count();
+                            ParameterError::MissingBlankParamValues(
                                 blank_parameter_values.len().to_string(),
                                 total_blank_params_needed.to_string(),
-                            ));
-                        }
-                    }
-                    SerializableParameter::Default(param) => {
-                        let user_val = blank_parameter_values.get(blank_parameters_used_index);
-                        blank_parameters_used_index += 1;
-                        param.resolve(user_val)
-                    }
-                    _ => parameters[i].generate_random_value(rng.as_mut()),
-                };
-
-                generated_result.push_str(&generated_value);
-                generated_parameters.push(generated_value);
-            }
+                            )
+                        })?;
+                    blank_parameters_used_index += 1;
+                    user_val.clone()
+                }
+                SerializableParameter::Default(param) => {
+                    let user_val = blank_parameter_values.get(blank_parameters_used_index);
+                    blank_parameters_used_index += 1;
+                    param.resolve(user_val)
+                }
+                kind => kind.generate_random_value(rng.as_mut()),
+            };
+            generated_parameters.push(generated_value);
         }
 
-        Ok((generated_result, generated_parameters))
+        Ok((command.fill(&generated_parameters)?, generated_parameters))
     }
 }
 
@@ -74,8 +70,11 @@ mod tests {
     use crate::{
         Logic,
         parameters::{
-            RandomNumberGenerator, boolean::BooleanParameter, int::IntParameter,
-            parser::SerializableParameter, string::StringParameter,
+            RandomNumberGenerator,
+            boolean::BooleanParameter,
+            int::IntParameter,
+            parser::{Parameter, ParsedCommand, SerializableParameter},
+            string::StringParameter,
         },
     };
 
@@ -101,6 +100,17 @@ mod tests {
         }
     }
 
+    fn parsed(text: Vec<String>, parameters: Vec<SerializableParameter>) -> ParsedCommand {
+        ParsedCommand {
+            text,
+            gaps: (0..parameters.len()).collect(),
+            parameters: parameters
+                .into_iter()
+                .map(|kind| Parameter { name: None, kind })
+                .collect(),
+        }
+    }
+
     #[test]
     fn test_populate_parameters_1() {
         let logic = Logic::try_default().unwrap();
@@ -119,7 +129,8 @@ mod tests {
             SerializableParameter::Int(IntParameter::default()),
         ];
 
-        let ret = logic.populate_parameters(non_parameter_strs, parameters, vec![], Some(rng));
+        let ret =
+            logic.populate_parameters(&parsed(non_parameter_strs, parameters), vec![], Some(rng));
         assert!(ret.is_ok());
 
         let (generated_string, generated_parameters) = ret.unwrap();
@@ -150,7 +161,8 @@ mod tests {
             SerializableParameter::Boolean(BooleanParameter::default()),
         ];
 
-        let ret = logic.populate_parameters(non_parameter_strs, parameters, vec![], Some(rng));
+        let ret =
+            logic.populate_parameters(&parsed(non_parameter_strs, parameters), vec![], Some(rng));
         assert!(ret.is_ok());
 
         let (generated_string, generated_parameters) = ret.unwrap();
@@ -194,8 +206,7 @@ mod tests {
         ];
 
         let ret = logic.populate_parameters(
-            non_parameter_strs,
-            parameters,
+            &parsed(non_parameter_strs, parameters),
             blank_params_values,
             Some(rng),
         );
@@ -224,7 +235,8 @@ mod tests {
         let non_parameter_strs = vec!["some string".to_string()];
         let parameters = vec![];
 
-        let ret = logic.populate_parameters(non_parameter_strs, parameters, vec![], Some(rng));
+        let ret =
+            logic.populate_parameters(&parsed(non_parameter_strs, parameters), vec![], Some(rng));
         assert!(ret.is_ok());
 
         let (generated_string, generated_parameters) = ret.unwrap();
@@ -241,7 +253,8 @@ mod tests {
         let non_parameter_strs = vec![];
         let parameters = vec![];
 
-        let ret = logic.populate_parameters(non_parameter_strs, parameters, vec![], Some(rng));
+        let ret =
+            logic.populate_parameters(&parsed(non_parameter_strs, parameters), vec![], Some(rng));
         assert!(ret.is_ok());
 
         let (generated_string, generated_parameters) = ret.unwrap();
@@ -260,8 +273,7 @@ mod tests {
         let blank_params_values = vec!["value1".to_string(), "value2".to_string()];
 
         let ret = logic.populate_parameters(
-            non_parameter_strs,
-            parameters,
+            &parsed(non_parameter_strs, parameters),
             blank_params_values,
             Some(rng),
         );
@@ -283,8 +295,7 @@ mod tests {
         let blank_params_values = vec![];
 
         let ret = logic.populate_parameters(
-            non_parameter_strs,
-            parameters,
+            &parsed(non_parameter_strs, parameters),
             blank_params_values,
             Some(rng),
         );

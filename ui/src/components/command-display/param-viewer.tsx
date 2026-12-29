@@ -28,6 +28,7 @@ export function ParamViewer({
               key={index}
               setBlankParam={setBlankParam}
               blankIndex={blankIndex}
+              label={parameter.name ?? unnamedLabel(parameters, index)}
               blankParamValue={blankParamValues[blankIndex]}
               defaultValue={
                 parameter.type === ParameterType.Default
@@ -50,6 +51,17 @@ export function ParamViewer({
   );
 }
 
+/** Matches the numbers used when displaying the command */
+function unnamedLabel(parameters: Parameter[], index: number): string {
+  const number = parameters
+    .slice(0, index + 1)
+    .filter((p) => isUserProvided(p) && !p.name).length;
+  const type =
+    parameters[index].type === ParameterType.Default ? 'Default' : 'Blank';
+
+  return `${type} @{${number}}`;
+}
+
 interface ParamProps {
   parameter: Parameter;
   generatedValue: string;
@@ -59,6 +71,7 @@ function Param({ parameter, generatedValue }: ParamProps) {
   return (
     <div className="text-sm flex items-center">
       <Label className="font-normal w-[200px]">
+        {parameter.name && `${parameter.name}: `}
         {parameter.type == ParameterType.Uuid ? 'UUID' : parameter.type}{' '}
         {(parameter.type == ParameterType.String ||
           parameter.type == ParameterType.Int) &&
@@ -73,6 +86,7 @@ function Param({ parameter, generatedValue }: ParamProps) {
 
 interface BlankParamProps {
   blankIndex: number;
+  label: string;
   blankParamValue: string;
   defaultValue?: string;
   setBlankParam: (index: number, value: string) => void;
@@ -80,6 +94,7 @@ interface BlankParamProps {
 
 function BlankParam({
   blankIndex,
+  label,
   blankParamValue,
   defaultValue,
   setBlankParam,
@@ -91,9 +106,7 @@ function BlankParam({
 
   return (
     <div className="text-sm flex items-center">
-      <Label className="font-normal w-[200px]">{`${
-        defaultValue === undefined ? 'Blank' : 'Default'
-      } @{${blankIndex + 1}}`}</Label>
+      <Label className="font-normal w-[200px]">{label}</Label>
       <Input
         autoCapitalize="off"
         autoCorrect="off"

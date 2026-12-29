@@ -14,6 +14,7 @@ use log4rs::append::file::FileAppender;
 use log4rs::config::runtime::ConfigErrors;
 use log4rs::config::{Appender, Config, Root};
 use logic::Logic;
+use logic::command::{AddCommandError, UpdateCommandError};
 use outputs::{ErrorOutput, Output};
 use std::process::ExitCode;
 use thiserror::Error;
@@ -107,6 +108,10 @@ fn main() -> ExitCode {
             Err(e) => {
                 match e {
                     HandleAddError::Inquire(_) => ErrorOutput::UserInput.print(),
+                    HandleAddError::LogicAdd(AddCommandError::Parameter(ref reason)) => {
+                        ErrorOutput::AddCommand.print();
+                        println!("{reason}\n");
+                    }
                     _ => ErrorOutput::AddCommand.print(),
                 };
                 error!("Error occurred while adding command: {:?}", e);
@@ -120,6 +125,10 @@ fn main() -> ExitCode {
                     HandleUpdateError::NoCommandFound => Output::NoCommandsFound.print(),
                     HandleUpdateError::Inquire(_) => ErrorOutput::UserInput.print(),
                     HandleUpdateError::SelectCommand(_) => ErrorOutput::UserInput.print(),
+                    HandleUpdateError::LogicUpdate(UpdateCommandError::Parameter(ref reason)) => {
+                        ErrorOutput::UpdateCommand.print();
+                        println!("{reason}\n");
+                    }
                     _ => ErrorOutput::UpdateCommand.print(),
                 };
                 error!("Error occurred while updating command: {:?}", e);

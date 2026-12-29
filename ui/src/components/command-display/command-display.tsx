@@ -123,16 +123,15 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
   // This effect handles parsing the parameters
   useEffect(() => {
     if (command) {
-      invoke<[string[], Parameter[]]>('parse_parameters', {
+      invoke<Parameter[]>('parse_parameters', {
         command: command.command,
       })
-        .then((res) => {
-          const parameters = res[1];
+        .then((parameters) => {
           const numberOfBlankParameters =
             parameters.filter(isUserProvided).length;
 
           setBlankParamValues(Array(numberOfBlankParameters).fill(''));
-          setParameters(res[1]);
+          setParameters(parameters);
         })
         .catch((error) => console.error(error));
     }
