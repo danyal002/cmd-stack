@@ -10,7 +10,7 @@ data = { path = "../data" }
 clap = { version = "4.6.10", features = ["derive"] }
 inquire = "0.9.5"
 thiserror = "2.0.27"
-cli-clipboard = "0.4.0"
+arboard = { version = "3.7.0", default-features = false }
 prettytable = "0.10.0"
 log = "0.4.35"
 log4rs = "1.4.0"

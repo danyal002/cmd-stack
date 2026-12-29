@@ -4,7 +4,7 @@ use crate::{
     outputs::{Output, format_output, spacing},
     utils::{none_if_empty, single_line, summarize_command, truncate_string},
 };
-use cli_clipboard::{ClipboardContext, ClipboardProvider};
+use arboard::Clipboard;
 use data::models::Command;
 use inquire::{InquireError, Select, Text};
 use itertools::interleave;
@@ -195,13 +195,11 @@ pub enum CopyTextError {
 
 pub fn copy_to_clipboard(text_to_copy: String) -> Result<(), CopyTextError> {
     let mut clipboard =
-        ClipboardContext::new().map_err(|e| CopyTextError::ClipboardInit(e.to_string()))?;
+        Clipboard::new().map_err(|e| CopyTextError::ClipboardInit(e.to_string()))?;
 
     clipboard
-        .set_contents(text_to_copy.clone())
-        .map_err(|e| CopyTextError::Copy(e.to_string()))?;
-
-    Ok(())
+        .set_text(text_to_copy)
+        .map_err(|e| CopyTextError::Copy(e.to_string()))
 }
 
 /// Returns one row for each command, since the selected row is used to find the command
