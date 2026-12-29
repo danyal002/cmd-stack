@@ -199,8 +199,10 @@ export function MainCommandPage({
         <ResizableHandle withHandle />
         <ResizablePanel defaultSize={`${defaultLayout[2]}%`} minSize="30%">
           <CommandDisplay
+            // Each command has its own form, so that edits are never saved to another one
+            key={command.selected}
             command={
-              commands.find((item) => item.id === command.selected) || null
+              allCommands.find((item) => item.id === command.selected) || null
             }
           />
         </ResizablePanel>

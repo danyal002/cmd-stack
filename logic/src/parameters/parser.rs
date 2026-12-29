@@ -129,12 +129,16 @@ impl Logic {
             return Ok(SerializableParameter::Blank);
         }
 
-        if let Ok(string_param) = StringParameter::from_str(&s, &self.config) {
-            return Ok(SerializableParameter::String(string_param));
+        match StringParameter::from_str(&s, &self.config) {
+            Ok(string_param) => return Ok(SerializableParameter::String(string_param)),
+            Err(ParameterError::InvalidParameter) => (), // It may be another type
+            Err(e) => return Err(e),
         }
 
-        if let Ok(int_param) = IntParameter::from_str(&s, &self.config) {
-            return Ok(SerializableParameter::Int(int_param));
+        match IntParameter::from_str(&s, &self.config) {
+            Ok(int_param) => return Ok(SerializableParameter::Int(int_param)),
+            Err(ParameterError::InvalidParameter) => (), // It may be another type
+            Err(e) => return Err(e),
         }
 
         if let Ok(bool_param) = BooleanParameter::from_str(&s) {

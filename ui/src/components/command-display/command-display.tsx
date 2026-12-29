@@ -4,7 +4,12 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { isUserProvided, Parameter, ParameterType } from '@/types/parameter';
-import { useCommands } from '@/use-command';
+import {
+  useCommand,
+  useCommands,
+  usePendingSelection,
+  useSetHasUnsavedChanges,
+} from '@/use-command';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { invoke } from '@tauri-apps/api/core';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -12,6 +17,8 @@ import { Pencil, RefreshCwIcon, Save, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { DiscardDialog } from '../discard-dialog';
+import { ScriptEditor } from '../editor/script-editor';
 import { RemoveDialog } from '../remove-dialog';
 import { Badge } from '../ui/badge';
 import {
@@ -52,20 +59,47 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
   });
   const [, refreshCommands] = useCommands();
 
+  const values = {
+    command: command?.command ?? '',
+    name: command?.name ?? '',
+    tag: command?.tag ?? '',
+    note: command?.note ?? '',
+    favourite: command?.favourite ?? false,
+  };
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
-    values: {
-      command: command ? command.command : '',
-      name: command?.name ?? '',
-      tag: command && command.tag ? command.tag : '',
-      note: command && command.note ? command.note : '',
-      favourite: command ? command.favourite : false,
-    },
+    values,
+    // The commands can be refreshed while editing, ex. by changing a favourite
+    resetOptions: { keepDirtyValues: true },
   });
+
+  const [, selectCommand] = useCommand();
+  const [pendingSelection, setPendingSelection] = usePendingSelection();
+  const setHasUnsavedChanges = useSetHasUnsavedChanges();
+  const isEditing = editing.command || editing.tag || editing.note;
+  const hasUnsavedChanges = isEditing && form.formState.isDirty;
+
+  useEffect(() => {
+    setHasUnsavedChanges(hasUnsavedChanges);
+    return () => setHasUnsavedChanges(false);
+  }, [hasUnsavedChanges]);
+
+  function onDiscard() {
+    selectCommand({ selected: pendingSelection });
+    setPendingSelection(null);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (!isEditing || !(e.metaKey || e.ctrlKey)) return;
+    if (e.key !== 's' && e.key !== 'Enter') return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    form.handleSubmit(onSubmit)();
+  }
 
   const tagRef = useRef<HTMLInputElement | null>(null);
   const noteRef = useRef<HTMLTextAreaElement | null>(null);
-  const commandRef = useRef<HTMLTextAreaElement | null>(null);
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
     invoke('update_command', { commandId: command?.id, command: data })
@@ -75,6 +109,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
           title: 'Command updated ✅ ',
         });
 
+        form.reset(data);
         refreshCommands();
         setEditing({
           note: false,
@@ -107,7 +142,8 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
     useState<number>(0);
 
   const [generatedCommand, setGeneratedCommand] = useState<string>('');
-  const [parameters, setParameters] = useState<Parameter[]>([]);
+  // Null until the command has been parsed
+  const [parameters, setParameters] = useState<Parameter[] | null>(null);
   const [generatedValues, setGeneratedValues] = useState<string[]>([]);
   const [blankParamValues, setBlankParamValues] = useState<string[]>([]);
   const [indexedCommand, setIndexedCommand] = useState<string>('');
@@ -141,7 +177,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
 
   // This effect handles generating parameters
   useEffect(() => {
-    if (command) {
+    if (command && parameters) {
       const blanks = parameters.filter(isUserProvided).length;
       const blankParamValues: string[] = Array(blanks).fill('');
 
@@ -159,7 +195,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
 
   // This effect handles updating the generated command based on user editing
   useEffect(() => {
-    if (command && generatedValues.length == parameters.length) {
+    if (command && generatedValues.length == parameters?.length) {
       // Replace blank parameters
       let blankIndex = 0;
       const paramValues: string[] = parameters.map((p, index) => {
@@ -182,20 +218,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
     }
   }, [generatedValues, blankParamValues]);
 
-  // This effect handles getting out of the editing state if we switch commands
-  useEffect(() => {
-    setEditing({
-      note: false,
-      tag: false,
-      command: false,
-    });
-  }, [command]);
-
   // These effects handles focusing the correct input when we edit anything
-  useEffect(() => {
-    if (editing.command) commandRef.current!.focus();
-  }, [editing.command]);
-
   useEffect(() => {
     if (editing.tag && !editing.command) tagRef.current!.focus();
   }, [editing.tag]);
@@ -224,14 +247,23 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
       tag: false,
       command: false,
     });
-    form.reset();
+    form.reset(values, { keepDirtyValues: false });
   }
 
   const tagParts = command?.tag ? command.tag.split('/') : [];
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-2">
+      <DiscardDialog
+        open={pendingSelection !== null}
+        onCancel={() => setPendingSelection(null)}
+        onDiscard={onDiscard}
+      />
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        onKeyDownCapture={onKeyDown}
+        className="space-y-2"
+      >
         <div className="flex h-screen flex-col">
           {command ? (
             <>
@@ -321,7 +353,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
                   </Tooltip>
                 )}
                 <Separator orientation="vertical" className="mx-2 h-6" />
-                {!(editing.command || editing.tag || editing.note) ? (
+                {!isEditing ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
@@ -398,80 +430,75 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
                       }
                     />
                   )}
-                  <FormField
-                    control={form.control}
-                    name="command"
-                    render={({ field }) => {
-                      const {
-                        ref: fieldRef,
-                        value: fieldValue,
-                        ...rest
-                      } = field;
-                      return (
+                  {editing.command ? (
+                    <FormField
+                      control={form.control}
+                      name="command"
+                      render={({ field }) => (
                         <FormItem>
                           <FormControl>
-                            <Textarea
-                              className={cn(
-                                !editing.command && 'border-none shadow-none',
-                                'min-h-0 py-[7px] font-robotomono resize-none disabled:cursor-auto',
-                              )}
-                              ref={(textarea) => {
-                                fieldRef(textarea);
-                                commandRef.current = textarea;
-                                if (textarea) {
-                                  textarea.style.height = '0px';
-                                  textarea.style.height =
-                                    textarea.scrollHeight + 2 + 'px';
-                                }
-                              }}
-                              value={
-                                editing.command ? fieldValue : indexedCommand
-                              }
-                              disabled={!editing.command}
-                              autoCapitalize="off"
-                              autoCorrect="off"
-                              {...rest}
+                            <ScriptEditor
+                              label="Command"
+                              value={field.value}
+                              onChange={field.onChange}
+                              autoFocus
+                              className="[&_.cm-editor]:max-h-[60vh]"
                             />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
-                      );
-                    }}
-                  />
+                      )}
+                    />
+                  ) : (
+                    <Textarea
+                      className="min-h-0 py-[7px] font-robotomono resize-none border-none shadow-none disabled:cursor-auto"
+                      ref={(textarea) => {
+                        if (textarea) {
+                          textarea.style.height = '0px';
+                          textarea.style.height =
+                            textarea.scrollHeight + 2 + 'px';
+                        }
+                      }}
+                      value={indexedCommand}
+                      disabled
+                    />
+                  )}
                 </div>
                 <ScrollArea className="flex-1">
                   <div className="p-4">
-                    {parameters.length > 0 && !editing.command && (
-                      <>
-                        <div className="flex items-center h-9">
-                          <Label htmlFor="parameters">Parameters</Label>
-                          {/* Only allow regenerating parameters if any are randomly generated */}
-                          {parameters.some((p) => !isUserProvided(p)) && (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  type="button"
-                                  onClick={onParameterRefresh}
-                                >
-                                  <RefreshCwIcon size={12} />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                Regenerate Parameters
-                              </TooltipContent>
-                            </Tooltip>
-                          )}
-                        </div>
-                        <ParamViewer
-                          parameters={parameters}
-                          generatedValues={generatedValues}
-                          blankParamValues={blankParamValues}
-                          setBlankParam={setBlankParam}
-                        />
-                      </>
-                    )}
+                    {parameters &&
+                      parameters.length > 0 &&
+                      !editing.command && (
+                        <>
+                          <div className="flex items-center h-9">
+                            <Label htmlFor="parameters">Parameters</Label>
+                            {/* Only allow regenerating parameters if any are randomly generated */}
+                            {parameters.some((p) => !isUserProvided(p)) && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    type="button"
+                                    onClick={onParameterRefresh}
+                                  >
+                                    <RefreshCwIcon size={12} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  Regenerate Parameters
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+                          </div>
+                          <ParamViewer
+                            parameters={parameters}
+                            generatedValues={generatedValues}
+                            blankParamValues={blankParamValues}
+                            setBlankParam={setBlankParam}
+                          />
+                        </>
+                      )}
                     <FormField
                       control={form.control}
                       name="note"

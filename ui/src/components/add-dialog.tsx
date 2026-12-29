@@ -5,6 +5,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { AddForm } from './add-form';
+import { DiscardDialog } from './discard-dialog';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -14,9 +15,27 @@ interface AddDialogProps {}
 
 export function AddDialog({}: AddDialogProps) {
   const [open, setOpen] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+
+  function close() {
+    setIsDirty(false);
+    setIsConfirming(false);
+    setOpen(false);
+  }
+
+  function onOpenChange(isOpen: boolean) {
+    if (isOpen) {
+      setOpen(true);
+    } else if (isDirty) {
+      setIsConfirming(true);
+    } else {
+      close();
+    }
+  }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -28,10 +47,21 @@ export function AddDialog({}: AddDialogProps) {
           <TooltipContent>Add command</TooltipContent>
         </Tooltip>
       </DialogTrigger>
-      <DialogContent className="max-h-screen overflow-y-auto">
+      <DialogContent
+        className="max-h-screen max-w-2xl overflow-y-auto"
+        onEscapeKeyDown={(e) => {
+          // The editor uses escape to close suggestions and the search panel
+          if ((e.target as Element).closest('.cm-editor')) e.preventDefault();
+        }}
+      >
         <DialogHeader>
-          <AddForm onSuccess={() => setOpen(false)} />
+          <AddForm onSuccess={close} onDirtyChange={setIsDirty} />
         </DialogHeader>
+        <DiscardDialog
+          open={isConfirming}
+          onCancel={() => setIsConfirming(false)}
+          onDiscard={close}
+        />
       </DialogContent>
     </Dialog>
   );

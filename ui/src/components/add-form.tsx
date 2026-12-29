@@ -19,6 +19,8 @@ import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
 import { useCommands } from '@/use-command';
 import { Plus } from 'lucide-react';
+import { useEffect } from 'react';
+import { ScriptEditor } from './editor/script-editor';
 import { Checkbox } from './ui/checkbox';
 import { Separator } from './ui/separator';
 
@@ -34,9 +36,10 @@ const FormSchema = z.object({
 
 interface AddFormProps {
   onSuccess: () => void;
+  onDirtyChange: (isDirty: boolean) => void;
 }
 
-export function AddForm({ onSuccess }: AddFormProps) {
+export function AddForm({ onSuccess, onDirtyChange }: AddFormProps) {
   const [, refreshCommands] = useCommands();
 
   const form = useForm<z.infer<typeof FormSchema>>({
@@ -49,6 +52,18 @@ export function AddForm({ onSuccess }: AddFormProps) {
       favourite: false,
     },
   });
+
+  const { isDirty } = form.formState;
+  useEffect(() => onDirtyChange(isDirty), [isDirty]);
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (!(e.metaKey || e.ctrlKey)) return;
+    if (e.key !== 's' && e.key !== 'Enter') return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    form.handleSubmit(onSubmit)();
+  }
 
   function onSubmit(data: z.infer<typeof FormSchema>) {
     invoke('add_command', { command: data })
@@ -72,7 +87,11 @@ export function AddForm({ onSuccess }: AddFormProps) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        onKeyDownCapture={onKeyDown}
+        className="space-y-4"
+      >
         <FormField
           control={form.control}
           name="command"
@@ -80,15 +99,18 @@ export function AddForm({ onSuccess }: AddFormProps) {
             <FormItem>
               <FormLabel>Command</FormLabel>
               <FormControl>
-                <Input
+                <ScriptEditor
+                  label="Command"
                   placeholder="INSERT INTO users VALUES (@{string[5,10]}, @{int});"
-                  className="font-robotomono"
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  {...field}
+                  value={field.value}
+                  onChange={field.onChange}
+                  autoFocus
+                  className="[&_.cm-editor]:max-h-[40vh]"
                 />
               </FormControl>
-              <FormDescription>This is your command.</FormDescription>
+              <FormDescription>
+                This is your command. Use multiple lines to write a script.
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

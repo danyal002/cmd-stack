@@ -26,3 +26,14 @@ export function isUserProvided(parameter: Parameter): boolean {
     parameter.type === ParameterType.Default
   );
 }
+
+/** A place in a command where a parameter is used */
+export type ParameterUsage = {
+  from: number;
+  to: number;
+  /** Whether this gives the parameter its name and value. ex. `@{env=staging}` */
+  is_definition: boolean;
+  /** Null if the parameter is invalid */
+  parameter: Parameter | null;
+  problem: { severity: 'error' | 'warning'; message: string } | null;
+};

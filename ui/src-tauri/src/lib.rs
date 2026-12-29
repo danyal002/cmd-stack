@@ -9,7 +9,7 @@ use logic::{
         SearchCommandError, UpdateCommandError,
     },
     config::{Config, ConfigReadError, ConfigWriteError, UiDefaultTerminal},
-    parameters::{ParameterError, parser::Parameter},
+    parameters::{ParameterError, analysis::ParameterUsage, parser::Parameter},
     script::{discard_script, prepare_script, quote},
 };
 use serde::{Deserialize, Serialize};
@@ -130,6 +130,14 @@ fn delete_command(command: DeleteCommand, state: State<Ui>) -> Result<(), UiErro
 fn parse_parameters(command: String, state: State<Ui>) -> Result<Vec<Parameter>, UiError> {
     if let Ok(logic) = state.logic.write() {
         return Ok(logic.parse_parameters(&command)?.parameters);
+    }
+    Err(UiError::Race)
+}
+
+#[tauri::command]
+fn analyze_parameters(command: String, state: State<Ui>) -> Result<Vec<ParameterUsage>, UiError> {
+    if let Ok(logic) = state.logic.read() {
+        return Ok(logic.analyze_parameters(&command));
     }
     Err(UiError::Race)
 }
@@ -323,6 +331,7 @@ pub fn run() {
             generate_parameters,
             replace_parameters,
             parse_parameters,
+            analyze_parameters,
             index_blank_parameters,
             update_command,
             search_commands,

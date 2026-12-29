@@ -18,6 +18,32 @@ export function useCommand() {
   return useAtom(configAtom);
 }
 
+const hasUnsavedChangesAtom = atom(false);
+const pendingSelectionAtom = atom<Command['id'] | null>(null);
+
+export function useSetHasUnsavedChanges() {
+  return useSetAtom(hasUnsavedChangesAtom);
+}
+
+/** The command to select once the user agrees to discard their changes */
+export function usePendingSelection() {
+  return useAtom(pendingSelectionAtom);
+}
+
+/** Selects a command, or asks the user first if they have unsaved changes */
+const selectCommandAtom = atom(null, (get, set, id: Command['id']) => {
+  if (get(configAtom).selected === id) return;
+  if (get(hasUnsavedChangesAtom)) {
+    set(pendingSelectionAtom, id);
+  } else {
+    set(configAtom, { selected: id });
+  }
+});
+
+export function useSelectCommand() {
+  return useSetAtom(selectCommandAtom);
+}
+
 const searchAtom = atom('');
 
 export function useSearch() {

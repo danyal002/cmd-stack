@@ -129,3 +129,155 @@ layer(base);
     @apply bg-background text-foreground;
   }
 }
+
+@layer base {
+  :root {
+    --syntax-comment: 0 0% 45%;
+    --syntax-string: 142 64% 28%;
+    --syntax-keyword: 272 60% 45%;
+    --syntax-number: 24 90% 38%;
+    --syntax-function: 212 80% 40%;
+    --parameter: 0 0% 40%;
+    --parameter-0: 205 90% 38%;
+    --parameter-1: 330 75% 42%;
+    --parameter-2: 160 85% 26%;
+    --parameter-3: 28 90% 38%;
+    --parameter-4: 262 65% 50%;
+    --parameter-5: 0 70% 45%;
+  }
+  .dark {
+    --syntax-comment: 0 0% 55%;
+    --syntax-string: 120 35% 68%;
+    --syntax-keyword: 275 75% 78%;
+    --syntax-number: 28 85% 70%;
+    --syntax-function: 210 85% 74%;
+    --parameter: 0 0% 72%;
+    --parameter-0: 200 95% 68%;
+    --parameter-1: 330 90% 76%;
+    --parameter-2: 158 65% 60%;
+    --parameter-3: 38 95% 64%;
+    --parameter-4: 258 95% 82%;
+    --parameter-5: 5 90% 74%;
+  }
+}
+
+/* Not in a layer, since these have to override CodeMirror's own styles */
+.script-editor .cm-editor.cm-editor {
+  @apply rounded-md border border-input text-sm shadow-xs;
+
+  &.cm-focused {
+    @apply border-ring ring-1 ring-ring outline-hidden;
+  }
+}
+.script-editor .cm-editor .cm-scroller {
+  @apply font-robotomono;
+  line-height: 20px;
+}
+.script-editor .cm-editor .cm-content {
+  padding: 7px 0;
+  caret-color: hsl(var(--foreground));
+}
+.script-editor .cm-editor .cm-line {
+  padding: 0 12px;
+}
+.script-editor .cm-editor .cm-placeholder {
+  @apply text-muted-foreground;
+}
+.script-editor .cm-editor .cm-gutters {
+  @apply rounded-l-md border-none bg-transparent text-muted-foreground/60;
+}
+.script-editor .cm-editor .cm-cursor {
+  border-left-color: hsl(var(--foreground));
+}
+.script-editor
+  .cm-editor
+  .cm-scroller
+  .cm-selectionLayer
+  .cm-selectionBackground {
+  background: hsl(var(--parameter-0) / 0.25);
+}
+.script-editor .cm-editor .cm-matchingBracket {
+  background: hsl(var(--foreground) / 0.12);
+}
+
+.cm-syntax-comment {
+  color: hsl(var(--syntax-comment));
+  font-style: italic;
+}
+.cm-syntax-string {
+  color: hsl(var(--syntax-string));
+}
+.cm-syntax-keyword {
+  color: hsl(var(--syntax-keyword));
+}
+.cm-syntax-number {
+  color: hsl(var(--syntax-number));
+}
+.cm-syntax-function {
+  color: hsl(var(--syntax-function));
+}
+
+/* Parameters with the same name have the same colour */
+.cm-parameter {
+  --colour: var(--parameter);
+  border-radius: 3px;
+  background: hsl(var(--colour) / 0.15);
+
+  &,
+  & * {
+    color: hsl(var(--colour));
+    font-style: normal;
+  }
+}
+.cm-parameter-0 {
+  --colour: var(--parameter-0);
+}
+.cm-parameter-1 {
+  --colour: var(--parameter-1);
+}
+.cm-parameter-2 {
+  --colour: var(--parameter-2);
+}
+.cm-parameter-3 {
+  --colour: var(--parameter-3);
+}
+.cm-parameter-4 {
+  --colour: var(--parameter-4);
+}
+.cm-parameter-5 {
+  --colour: var(--parameter-5);
+}
+.cm-parameter-definition {
+  font-weight: 600;
+}
+.cm-parameter-active {
+  outline: 1px solid hsl(var(--colour));
+}
+
+.script-editor .cm-editor .cm-tooltip {
+  @apply overflow-hidden rounded-md border bg-popover text-xs text-popover-foreground shadow-md;
+}
+.cm-parameter-tooltip,
+.script-editor .cm-editor .cm-diagnostic {
+  @apply px-2.5 py-1.5;
+}
+.script-editor .cm-editor .cm-tooltip-autocomplete > ul {
+  @apply font-robotomono;
+
+  & > li {
+    padding: 3px 8px;
+  }
+  & > li[aria-selected] {
+    @apply bg-accent text-accent-foreground;
+  }
+}
+.script-editor .cm-editor .cm-completionDetail {
+  @apply font-sans text-muted-foreground not-italic;
+  margin-left: 12px;
+}
+.script-editor .cm-editor .cm-panels {
+  @apply rounded-md bg-muted text-foreground;
+}
+.script-editor .cm-editor .cm-panels :is(input, button) {
+  @apply rounded-sm border border-input bg-background bg-none text-foreground;
+}
