@@ -1,5 +1,6 @@
 use clap::{Args, Subcommand, ValueEnum};
 use serde::{Deserialize, Serialize};
+use std::fmt::Display;
 use thiserror::Error;
 use validator::Validate;
 
@@ -115,6 +116,23 @@ pub struct ParamIntRangeArgs {
     pub max: Option<i32>,
 }
 
+/// Combines the new (min, max) with the current values for whichever were not provided
+fn resolve_min_max<T: PartialOrd + Display>(
+    name: &str,
+    new: (Option<T>, Option<T>),
+    current: (T, T),
+) -> Result<(T, T), ConfigError> {
+    let min = new.0.unwrap_or(current.0);
+    let max = new.1.unwrap_or(current.1);
+
+    if min > max {
+        return Err(ConfigError::InvalidValue(format!(
+            "{name}-min ({min}) cannot be greater than {name}-max ({max})"
+        )));
+    }
+    Ok((min, max))
+}
+
 impl Cli {
     /// Handles the config modification command
     pub fn handle_config_command(&mut self, config_args: ConfigArgs) -> Result<(), ConfigError> {
@@ -143,20 +161,14 @@ impl Cli {
                     .validate()
                     .map_err(|e| ConfigError::InvalidValue(e.to_string()))?;
 
-                let min = param_string_args
-                    .min
-                    .unwrap_or(self.logic.config.param_string_length_min);
-
-                let max = param_string_args
-                    .max
-                    .unwrap_or(self.logic.config.param_string_length_max);
-
-                if min > max {
-                    return Err(ConfigError::InvalidValue(format!(
-                        "param-string-length-min ({}) cannot be greater than param-string-length-max ({})",
-                        min, max
-                    )));
-                }
+                let (min, max) = resolve_min_max(
+                    "param-string-length",
+                    (param_string_args.min, param_string_args.max),
+                    (
+                        self.logic.config.param_string_length_min,
+                        self.logic.config.param_string_length_max,
+                    ),
+                )?;
 
                 self.logic.config.param_string_length_min = min;
                 self.logic.config.param_string_length_max = max;
@@ -168,20 +180,14 @@ impl Cli {
                     ));
                 }
 
-                let min = param_int_args
-                    .min
-                    .unwrap_or(self.logic.config.param_int_range_min);
-
-                let max = param_int_args
-                    .max
-                    .unwrap_or(self.logic.config.param_int_range_min);
-
-                if min > max {
-                    return Err(ConfigError::InvalidValue(format!(
-                        "param-int-range-min ({}) cannot be greater than param-int-range-max ({})",
-                        min, max
-                    )));
-                }
+                let (min, max) = resolve_min_max(
+                    "param-int-range",
+                    (param_int_args.min, param_int_args.max),
+                    (
+                        self.logic.config.param_int_range_min,
+                        self.logic.config.param_int_range_max,
+                    ),
+                )?;
 
                 self.logic.config.param_int_range_min = min;
                 self.logic.config.param_int_range_max = max;
@@ -219,5 +225,24 @@ impl From<UiDefaultTerminal> for logic::config::UiDefaultTerminal {
             UiDefaultTerminal::Iterm => Self::Iterm,
             UiDefaultTerminal::Terminal => Self::Terminal,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_resolve_min_max() {
+        let resolve = |min, max| resolve_min_max("test", (min, max), (5, 10)).ok();
+
+        // The value which is not provided is left unchanged
+        assert_eq!(resolve(Some(3), None), Some((3, 10)));
+        assert_eq!(resolve(Some(7), None), Some((7, 10)));
+        assert_eq!(resolve(None, Some(20)), Some((5, 20)));
+        assert_eq!(resolve(Some(1), Some(2)), Some((1, 2)));
+
+        assert_eq!(resolve(Some(11), None), None);
+        assert_eq!(resolve(None, Some(4)), None);
     }
 }
