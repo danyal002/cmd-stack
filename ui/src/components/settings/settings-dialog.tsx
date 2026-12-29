@@ -4,7 +4,7 @@ import { useSettings } from '@/use-command';
 import { Settings } from 'lucide-react';
 import { Suspense } from 'react';
 import { ThemeToggle } from './theme-toggle';
-import { Nav } from '../nav';
+import { SidebarItem } from '../sidebar/sidebar-item';
 import {
   Dialog,
   DialogContent,
@@ -27,17 +27,11 @@ export function SettingsDialog({ isCollapsed }: SettingsDialogProps) {
   return (
     <Suspense>
       <Dialog>
-        <DialogTrigger className="w-full" onClick={refreshSettings}>
-          <Nav
+        <DialogTrigger asChild onClick={refreshSettings}>
+          <SidebarItem
+            title="Settings"
+            icon={Settings}
             isCollapsed={isCollapsed}
-            links={[
-              {
-                title: 'Settings',
-                icon: Settings,
-                variant: 'ghost',
-                onClick() {},
-              },
-            ]}
           />
         </DialogTrigger>
         <DialogContent>

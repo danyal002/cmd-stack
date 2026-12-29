@@ -7,9 +7,11 @@ import { Star } from 'lucide-react';
 
 interface CommandListProps {
   items: Command[];
+  /** Only provided if there are filters */
+  onClearFilters?: () => void;
 }
 
-export function CommandList({ items }: CommandListProps) {
+export function CommandList({ items, onClearFilters }: CommandListProps) {
   const [command] = useCommand();
   const selectCommand = useSelectCommand();
   const [, refreshCommands] = useCommands();
@@ -18,6 +20,15 @@ export function CommandList({ items }: CommandListProps) {
     return (
       <div className="p-4 text-center text-sm text-muted-foreground">
         No commands found
+        {onClearFilters && (
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="mx-auto mt-2 block cursor-pointer underline underline-offset-2 hover:text-foreground"
+          >
+            Clear filters
+          </button>
+        )}
       </div>
     );
   }

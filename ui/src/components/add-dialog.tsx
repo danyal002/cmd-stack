@@ -7,16 +7,22 @@ import {
 import { AddForm } from './add-form';
 import { DiscardDialog } from './discard-dialog';
 import { Button } from '@/components/ui/button';
+import { useShortcut } from '@/lib/shortcuts';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
-interface AddDialogProps {}
+interface AddDialogProps {
+  /** The initial tag of the new command */
+  tag: string;
+}
 
-export function AddDialog({}: AddDialogProps) {
+export function AddDialog({ tag }: AddDialogProps) {
   const [open, setOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+
+  useShortcut('n', () => setOpen(true));
 
   function close() {
     setIsDirty(false);
@@ -44,7 +50,7 @@ export function AddDialog({}: AddDialogProps) {
               <span className="sr-only">Add command</span>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Add command</TooltipContent>
+          <TooltipContent>Add command (⌘N)</TooltipContent>
         </Tooltip>
       </DialogTrigger>
       <DialogContent
@@ -55,7 +61,7 @@ export function AddDialog({}: AddDialogProps) {
         }}
       >
         <DialogHeader>
-          <AddForm onSuccess={close} onDirtyChange={setIsDirty} />
+          <AddForm tag={tag} onSuccess={close} onDirtyChange={setIsDirty} />
         </DialogHeader>
         <DiscardDialog
           open={isConfirming}
