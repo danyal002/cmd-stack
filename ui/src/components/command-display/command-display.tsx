@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DiscardDialog } from '../discard-dialog';
 import { ScriptEditorHandle } from '../editor/script-editor';
 import { ScrollArea } from '../ui/scroll-area';
+import { Welcome } from '../welcome';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { CommandBox, CommandTab } from './command-box';
 import { CommandDetails } from './command-details';
@@ -24,13 +25,7 @@ import { parameterInputId, ParamViewer } from './param-viewer';
 import { useFilledCommand } from './use-filled-command';
 
 export function CommandDisplay({ command }: { command: Command | null }) {
-  if (!command) {
-    return (
-      <div className="p-8 text-center text-muted-foreground">
-        No command selected
-      </div>
-    );
-  }
+  if (!command) return <Welcome />;
   return <SelectedCommand command={command} />;
 }
 

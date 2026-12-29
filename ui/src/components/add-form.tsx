@@ -36,11 +36,13 @@ const FormSchema = z.object({
 });
 
 interface AddFormProps {
+  /** The initial tag */
+  tag: string;
   onSuccess: () => void;
   onDirtyChange: (isDirty: boolean) => void;
 }
 
-export function AddForm({ onSuccess, onDirtyChange }: AddFormProps) {
+export function AddForm({ tag, onSuccess, onDirtyChange }: AddFormProps) {
   const [, refreshCommands] = useCommands();
   const [settings] = useSettings();
 
@@ -49,7 +51,7 @@ export function AddForm({ onSuccess, onDirtyChange }: AddFormProps) {
     defaultValues: {
       command: '',
       name: '',
-      tag: '',
+      tag,
       note: '',
       favourite: false,
     },

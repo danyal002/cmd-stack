@@ -1,6 +1,7 @@
 'use client';
 
 import { Input } from '@/components/ui/input';
+import { useShortcut } from '@/lib/shortcuts';
 import { useSearch } from '@/use-command';
 import { Search, X } from 'lucide-react';
 import { startTransition, useRef, useState } from 'react';
@@ -11,6 +12,8 @@ export function SearchForm({}: SearchFormProps) {
   const [search, setSearch] = useSearch();
   const [input, setInput] = useState(search);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useShortcut('k', () => inputRef.current?.select());
 
   function updateSearch(value: string) {
     setInput(value);

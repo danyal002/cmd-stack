@@ -1,19 +1,16 @@
 'use client';
 
-import { cmdStackIcon, cmdStackIconWithText } from '@/components/cmdStackIcon';
 import { CommandDisplay } from '@/components/command-display/command-display';
 import { CommandList } from '@/components/command-list';
-import { Nav } from '@/components/nav';
-import { TagTree } from '@/components/tag-tree';
+import { isInPlace, Place } from '@/lib/place';
 import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { useAllCommands, useCommand, useSearch } from '@/use-command';
-import { File, ListFilter, ScrollText, Star, Tags, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { AddDialog } from './add-dialog';
+import { ListFilters, NO_FILTERS } from './list-filters';
 import { SearchForm } from './search-form';
-import { SettingsDialog } from './settings/settings-dialog';
-import { Badge } from './ui/badge';
+import { Sidebar } from './sidebar/sidebar';
 import {
   ResizableHandle,
   ResizablePanel,
@@ -22,20 +19,6 @@ import {
 import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
 import { TooltipProvider } from './ui/tooltip';
-
-const FILTERS = {
-  all: { title: 'All', icon: File, matches: () => true },
-  scripts: {
-    title: 'Scripts',
-    icon: ScrollText,
-    matches: (command: Command) => isScript(command.command),
-  },
-  favourites: {
-    title: 'Favourites',
-    icon: Star,
-    matches: (command: Command) => command.favourite,
-  },
-};
 
 interface MainCommandPageProps {
   commands: Command[];
@@ -51,27 +34,18 @@ export function MainCommandPage({
   defaultCollapsed = false,
   navCollapsedSize,
 }: MainCommandPageProps) {
-  const [filter, setFilter] = useState<keyof typeof FILTERS>('all');
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
-  const [selectedTagId, setSelectedTagId] = useState<string | undefined>();
+  const [selectedPlace, setSelectedPlace] = useState<Place>({ type: 'all' });
 
   const [command] = useCommand();
   const [search] = useSearch();
   const allCommands = useAllCommands();
 
-  const handleClickTag = (tagId: string | undefined) => {
-    setSelectedTagId(tagId);
-  };
-
-  const handleDeselectTag = () => {
-    setSelectedTagId(undefined);
-  };
-
-  const handleClickTagPanel = (e: React.MouseEvent) => {
-    // Only clicks on empty space deselect the tag, not on the tags or the scrollbar
-    const target = e.target as Element;
-    if (!target.closest('li, [data-orientation]')) handleDeselectTag();
-  };
+  // The place no longer exists once its last command is changed or deleted
+  const place: Place = allCommands.some((c) => isInPlace(c, selectedPlace))
+    ? selectedPlace
+    : { type: 'all' };
 
   const sortedCommands = useMemo(() => {
     // Search results are already ordered by relevance
@@ -79,11 +53,13 @@ export function MainCommandPage({
     return [...commands].sort((a, b) => b.last_used - a.last_used);
   }, [commands, search]);
 
-  const tagFilteredCommands = selectedTagId
-    ? sortedCommands.filter(
-        (command) => command.tag && command.tag.startsWith(selectedTagId),
-      )
-    : sortedCommands;
+  const listedCommands = sortedCommands.filter(
+    (command) =>
+      isInPlace(command, place) &&
+      (!filters.scripts || isScript(command.command)) &&
+      (!filters.favourites || command.favourite),
+  );
+  const hasFilters = filters.scripts || filters.favourites;
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -101,59 +77,17 @@ export function MainCommandPage({
             setIsCollapsed(Math.floor(inPixels) <= navCollapsedSize)
           }
           className={cn(
+            'bg-muted/30',
             isCollapsed && 'transition-all duration-300 ease-in-out',
-            'flex h-screen flex-col',
           )}
         >
-          <div
-            className={cn(
-              'flex h-[52px] items-center justify-center',
-              isCollapsed ? 'h-[52px]' : 'px-2',
-            )}
-          >
-            <div className={cn('flex gap-2 [&_svg]:h-8')}>
-              {isCollapsed ? cmdStackIcon : cmdStackIconWithText}
-            </div>
-          </div>
-          <Separator />
-          <Nav
+          <Sidebar
+            allCommands={allCommands}
+            matchingCommands={commands}
+            place={place}
+            onSelectPlace={setSelectedPlace}
             isCollapsed={isCollapsed}
-            links={Object.entries(FILTERS).map(
-              ([id, { title, icon, matches }]) => ({
-                title,
-                icon,
-                label: tagFilteredCommands.filter(matches).length.toString(),
-                variant: filter === id ? 'default' : 'ghost',
-                onClick: () => setFilter(id as keyof typeof FILTERS),
-              }),
-            )}
           />
-          <Separator />
-          <div onClick={handleDeselectTag}>
-            <Nav
-              isCollapsed={isCollapsed}
-              links={[
-                {
-                  title: 'All Tags',
-                  icon: Tags,
-                  variant: 'ghost',
-                  onClick() {},
-                },
-              ]}
-            />
-          </div>
-          {!isCollapsed && (
-            <ScrollArea className="flex-1" onClick={handleClickTagPanel}>
-              <TagTree
-                commands={allCommands}
-                matchingCommands={commands}
-                selectedTagId={selectedTagId}
-                handleSelectedTagIdChange={handleClickTag}
-              />
-            </ScrollArea>
-          )}
-          <Separator />
-          <SettingsDialog isCollapsed={isCollapsed} />
         </ResizablePanel>
         <ResizableHandle withHandle />
         <ResizablePanel
@@ -161,35 +95,23 @@ export function MainCommandPage({
           minSize={290}
           className="flex h-screen flex-col"
         >
-          <div className="flex items-center pl-4 pr-2 py-2">
-            <h1 className="text-xl font-bold cursor-default">Commands</h1>
+          <div className="flex h-[52px] shrink-0 items-center gap-2 pr-2 pl-4">
+            <PlaceTitle place={place} />
             <div className="ml-auto">
-              <AddDialog />
+              <AddDialog tag={place.type === 'tag' ? place.tag : ''} />
             </div>
           </div>
           <Separator />
-          <div className="bg-background/95 p-4 backdrop-blur-sm supports-backdrop-filter:bg-background/60">
+          <div className="space-y-2.5 p-4 pb-3">
             <SearchForm />
+            <ListFilters filters={filters} onChange={setFilters} />
           </div>
-          {selectedTagId && (
-            <div className="flex gap-2 px-4 mb-2 items-center">
-              <ListFilter size={12} />
-              <Badge variant="secondary" className="gap-1 pr-1">
-                {selectedTagId}
-                <button
-                  type="button"
-                  onClick={handleDeselectTag}
-                  className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                  <X className="h-3 w-3" />
-                  <span className="sr-only">Clear tag filter</span>
-                </button>
-              </Badge>
-            </div>
-          )}
           <ScrollArea className="flex-1">
             <CommandList
-              items={tagFilteredCommands.filter(FILTERS[filter].matches)}
+              items={listedCommands}
+              onClearFilters={
+                hasFilters ? () => setFilters(NO_FILTERS) : undefined
+              }
             />
           </ScrollArea>
         </ResizablePanel>
@@ -205,5 +127,30 @@ export function MainCommandPage({
         </ResizablePanel>
       </ResizablePanelGroup>
     </TooltipProvider>
+  );
+}
+
+function PlaceTitle({ place }: { place: Place }) {
+  if (place.type !== 'tag') {
+    return (
+      <h1 className="truncate text-xl font-bold">
+        {place.type === 'all' ? 'All commands' : 'Untagged'}
+      </h1>
+    );
+  }
+
+  const parts = place.tag.split('/');
+  return (
+    <h1 className="truncate text-xl font-bold" title={place.tag}>
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i < parts.length - 1 ? (
+            <span className="font-normal text-muted-foreground">{part} / </span>
+          ) : (
+            part
+          )}
+        </Fragment>
+      ))}
+    </h1>
   );
 }
