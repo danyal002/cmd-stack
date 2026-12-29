@@ -111,7 +111,7 @@ mod tests {
     fn test_parse_parameters() {
         let logic = Logic::try_default().unwrap();
 
-        let ret = logic.parse_parameters("cmd @{boolean} @{int} @{string} @{}".to_string());
+        let ret = logic.parse_parameters("cmd @{bool} @{int} @{string} @{}".to_string());
         assert!(ret.is_ok());
         let (non_parameter_strings, parameters) = ret.unwrap();
         assert_eq!(parameters.len(), 4);
@@ -162,7 +162,7 @@ mod tests {
     fn test_parse_parameter_boolean() {
         let logic = Logic::try_default().unwrap();
 
-        let ret = logic.parse_parameter("@{boolean}".to_string());
+        let ret = logic.parse_parameter("@{bool}".to_string());
         assert!(ret.is_ok());
         assert!(matches!(ret.unwrap(), SerializableParameter::Boolean(_)));
     }
