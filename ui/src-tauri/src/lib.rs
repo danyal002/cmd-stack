@@ -41,8 +41,8 @@ pub enum UiError {
     ReadConfig(#[from] ConfigReadError),
     #[error("Failed to obtain lock to complete the required action")]
     Race,
-    #[error("Failed to execute command in terminal")]
-    ExecuteCommand,
+    #[error("Failed to execute command in terminal: {0}")]
+    ExecuteCommand(String),
 }
 
 // we must manually implement serde::Serialize (https://github.com/tauri-apps/tauri/discussions/8805)
@@ -212,39 +212,59 @@ fn write_config(config: Config, state: State<Ui>) -> Result<(), UiError> {
     Err(UiError::Race)
 }
 
-#[tauri::command]
+/// Builds the `osascript` arguments to run a command in the given terminal.
+///
+/// The command is passed as an argument to the script, rather than being written into
+/// the script itself, so that it can safely contain quotes and backslashes.
+fn terminal_script_args(terminal: &UiDefaultTerminal, command: &str) -> Vec<String> {
+    let script: &[&str] = match terminal {
+        UiDefaultTerminal::Terminal => &[
+            "tell application \"Terminal\"",
+            "activate",
+            "if (count of windows) is 0 then",
+            "do script cmd",
+            "else",
+            "do script cmd in window 1",
+            "end if",
+            "end tell",
+        ],
+        UiDefaultTerminal::Iterm => &[
+            "tell application \"iTerm\"",
+            "tell current session of current window",
+            "write text cmd",
+            "end tell",
+            "activate",
+            "end tell",
+        ],
+    };
+
+    ["on run argv", "set cmd to item 1 of argv"]
+        .iter()
+        .chain(script)
+        .chain(&["end run"])
+        .flat_map(|line| ["-e", *line])
+        .chain(["--", command])
+        .map(str::to_string)
+        .collect()
+}
+
+// Runs off the main thread as we wait for the script to finish
+#[tauri::command(async)]
 fn execute_in_terminal(command: String, state: State<Ui>) -> Result<(), UiError> {
-    let mut cmd = std::process::Command::new("osascript");
-    if let Ok(logic) = state.logic.read() {
-        match logic.config.default_terminal {
-            UiDefaultTerminal::Terminal => {
-                cmd.args([
-                    "-e",
-                    &format!(
-                        "tell application \"Terminal\" to activate do script \"{}\" in window 1",
-                        command
-                    ),
-                ]);
-            }
-            UiDefaultTerminal::Iterm => {
-                cmd.args([
-                    "-e",
-                    "tell application \"iTerm\"",
-                    "-e",
-                    "tell current session of current window",
-                    "-e",
-                    &format!("write text \"{}\"", command),
-                    "-e",
-                    "end tell",
-                    "-e",
-                    "activate",
-                    "-e",
-                    "end tell",
-                ]);
-            }
-        }
+    let terminal = match state.logic.read() {
+        Ok(logic) => logic.config.default_terminal,
+        Err(_) => return Err(UiError::Race),
+    };
+
+    let output = std::process::Command::new("osascript")
+        .args(terminal_script_args(&terminal, &command))
+        .output()
+        .map_err(|e| UiError::ExecuteCommand(e.to_string()))?;
+
+    if !output.status.success() {
+        let reason = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(UiError::ExecuteCommand(reason));
     }
-    cmd.spawn().map_err(|_| UiError::ExecuteCommand)?;
     Ok(())
 }
 
@@ -284,4 +304,21 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_command_is_not_written_into_script() {
+        let command = r#"git commit -m "it's \"quoted\"" \ -v"#;
+
+        for terminal in [UiDefaultTerminal::Terminal, UiDefaultTerminal::Iterm] {
+            let args = terminal_script_args(&terminal, command);
+            let (last, script) = args.split_last().unwrap();
+            assert_eq!(last, command);
+            assert!(script.iter().all(|line| !line.contains("git")));
+        }
+    }
 }
