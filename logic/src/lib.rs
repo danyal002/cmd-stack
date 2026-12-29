@@ -6,6 +6,7 @@ pub mod command;
 pub mod config;
 pub mod import_export;
 pub mod parameters;
+mod search;
 
 use config::{Config, ConfigReadError};
 use data::dal::{sqlite::SqliteDbConnectionError, sqlite_dal::SqliteDal};

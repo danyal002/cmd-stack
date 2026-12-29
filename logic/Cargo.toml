@@ -6,7 +6,6 @@ rust-version.workspace = true
 
 [dependencies]
 data = { path = "../data" }
-fuzzy-matcher = "0.3.7"
 log = "0.4.22"
 rand = "0.8.5"
 rand_regex = "0.17.0"
@@ -16,6 +15,7 @@ serde_json = "1.0.120"
 tempfile = "3.10.1"
 thiserror = "1.0"
 tokio = { version = "1", features = ["full"] }
+strsim = "0.11"
 sqlx = { version = "0.7", features = ["sqlite", "runtime-tokio-native-tls"] }
 regex = "1.11.1"
 dirs = "6.0.0"

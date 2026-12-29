@@ -1,13 +1,11 @@
 use data::dal::{InsertCommandError, SelectAllCommandsError};
 use data::models::{Command, InternalCommand};
-use fuzzy_matcher::FuzzyMatcher;
-use fuzzy_matcher::skim::SkimMatcherV2;
 use itertools::interleave;
 use regex::Regex;
 use thiserror::Error;
 
-use crate::Logic;
 use crate::parameters::ParameterError;
+use crate::{Logic, search::search};
 
 #[derive(Error, Debug)]
 pub enum AddCommandError {
@@ -49,8 +47,11 @@ pub enum DeleteCommandError {
 
 #[derive(Debug)]
 pub struct SearchCommandArgs {
+    /// Matched against the command, tag and note
     pub command: Option<String>,
+    /// Matched against the tag only
     pub tag: Option<String>,
+    /// Order by most recent use instead of relevance
     pub order_by_recently_used: bool,
     pub favourites_only: bool,
 }
@@ -70,15 +71,6 @@ impl Logic {
         Ok(())
     }
 
-    fn get_search_threshold(&self, search: String) -> i64 {
-        match search.len() {
-            1 => 5,
-            2 => 10,
-            3 => 20,
-            _ => 50,
-        }
-    }
-
     #[tokio::main]
     /// Handles the search for a command
     pub async fn search_command(
@@ -91,40 +83,12 @@ impl Logic {
             .get_all_commands(params.order_by_recently_used, params.favourites_only)
             .await?;
 
-        // Filter the commands based on the search parameters using fuzzy matching
-        let matcher = SkimMatcherV2::default();
-        let filtered_commands: Vec<Command> = commands
-            .into_iter()
-            .filter(|command| {
-                // All commands if there is no filter
-                if params.command.is_none() && params.tag.is_none() {
-                    return true;
-                }
-
-                let command_match = match &params.command {
-                    Some(c) => match matcher.fuzzy_match(&command.internal_command.command, c) {
-                        Some(r) => r > self.get_search_threshold(c.to_string()),
-                        None => false,
-                    },
-                    None => false,
-                };
-
-                let tag_match = match &params.tag {
-                    Some(t) => match &command.internal_command.tag {
-                        Some(tag) => match matcher.fuzzy_match(tag, t) {
-                            Some(r) => r > self.get_search_threshold(t.to_string()),
-                            None => false,
-                        },
-                        None => false,
-                    },
-                    None => false,
-                };
-
-                command_match || tag_match
-            })
-            .collect();
-
-        Ok(filtered_commands)
+        Ok(search(
+            commands,
+            params.command.as_deref(),
+            params.tag.as_deref(),
+            params.order_by_recently_used,
+        ))
     }
 
     #[tokio::main]

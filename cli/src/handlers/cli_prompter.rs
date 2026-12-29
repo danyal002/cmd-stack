@@ -51,7 +51,7 @@ impl Cli {
         spacing();
 
         let command = Text::new(&format_output(
-            "<bold>Command</bold> <italics>(Leave blank for no filter)</italics><bold>:</bold>",
+            "<bold>Search</bold> <italics>(Leave blank for no filter)</italics><bold>:</bold>",
         ))
         .prompt()?;
 
