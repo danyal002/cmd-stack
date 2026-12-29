@@ -236,6 +236,22 @@ fn terminal_script_args(terminal: &UiDefaultTerminal, command: &str) -> Vec<Stri
             "activate",
             "end tell",
         ],
+        // Opens a new tab in the current directory, since typing into the focused
+        // terminal would send the command to whichever program is running in it
+        UiDefaultTerminal::Ghostty => &[
+            "tell application \"Ghostty\"",
+            "activate",
+            "set config to new surface configuration",
+            "set initial input of config to cmd & linefeed",
+            "if (count of windows) is 0 then",
+            "new window with configuration config",
+            "else",
+            "set dir to working directory of focused terminal of selected tab of front window",
+            "if dir is not \"\" then set initial working directory of config to dir",
+            "new tab in front window with configuration config",
+            "end if",
+            "end tell",
+        ],
     };
 
     ["on run argv", "set cmd to item 1 of argv"]
@@ -313,7 +329,11 @@ mod tests {
     fn test_command_is_not_written_into_script() {
         let command = r#"git commit -m "it's \"quoted\"" \ -v"#;
 
-        for terminal in [UiDefaultTerminal::Terminal, UiDefaultTerminal::Iterm] {
+        for terminal in [
+            UiDefaultTerminal::Terminal,
+            UiDefaultTerminal::Iterm,
+            UiDefaultTerminal::Ghostty,
+        ] {
             let args = terminal_script_args(&terminal, command);
             let (last, script) = args.split_last().unwrap();
             assert_eq!(last, command);

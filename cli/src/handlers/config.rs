@@ -86,6 +86,7 @@ pub enum CliPrintStyle {
 #[derive(Debug, Clone, ValueEnum, Serialize, Deserialize, Default)]
 pub enum UiDefaultTerminal {
     Iterm,
+    Ghostty,
     #[default]
     Terminal,
 }
@@ -223,6 +224,7 @@ impl From<UiDefaultTerminal> for logic::config::UiDefaultTerminal {
     fn from(item: UiDefaultTerminal) -> Self {
         match item {
             UiDefaultTerminal::Iterm => Self::Iterm,
+            UiDefaultTerminal::Ghostty => Self::Ghostty,
             UiDefaultTerminal::Terminal => Self::Terminal,
         }
     }

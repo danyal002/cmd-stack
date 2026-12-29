@@ -74,6 +74,7 @@ pub enum CliPrintStyle {
 #[derive(Debug, Clone, Serialize, Deserialize, Default, Copy, PartialEq)]
 pub enum UiDefaultTerminal {
     Iterm,
+    Ghostty,
     #[default]
     Terminal,
 }
