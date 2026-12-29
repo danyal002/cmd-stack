@@ -8,7 +8,7 @@ import { TagTree } from '@/components/tag-tree';
 import { cn } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { useAllCommands, useCommand, useSearch } from '@/use-command';
-import { File, ListFilter, Star, Tags } from 'lucide-react';
+import { File, ListFilter, Star, Tags, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AddDialog } from './add-dialog';
 import { SearchForm } from './search-form';
@@ -51,6 +51,12 @@ export function MainCommandPage({
 
   const handleDeselectTag = () => {
     setSelectedTagId(undefined);
+  };
+
+  const handleClickTagPanel = (e: React.MouseEvent) => {
+    // Only clicks on empty space deselect the tag, not on the tags or the scrollbar
+    const target = e.target as Element;
+    if (!target.closest('li, [data-orientation]')) handleDeselectTag();
   };
 
   const sortedCommands = useMemo(() => {
@@ -136,7 +142,7 @@ export function MainCommandPage({
             />
           </div>
           {!isCollapsed && (
-            <ScrollArea className="flex-1">
+            <ScrollArea className="flex-1" onClick={handleClickTagPanel}>
               <TagTree
                 commands={allCommands}
                 matchingCommands={commands}
@@ -167,7 +173,17 @@ export function MainCommandPage({
           {selectedTagId && (
             <div className="flex gap-2 px-4 mb-2 items-center">
               <ListFilter size={12} />
-              <Badge variant="secondary">{selectedTagId}</Badge>
+              <Badge variant="secondary" className="gap-1 pr-1">
+                {selectedTagId}
+                <button
+                  type="button"
+                  onClick={handleDeselectTag}
+                  className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  <X className="h-3 w-3" />
+                  <span className="sr-only">Clear tag filter</span>
+                </button>
+              </Badge>
             </div>
           )}
           <ScrollArea className="flex-1">
