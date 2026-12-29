@@ -27,6 +27,7 @@ interface MainCommandPageProps {
   commands: Command[];
   defaultLayout: number[] | undefined;
   defaultCollapsed?: boolean;
+  /** In pixels */
   navCollapsedSize: number;
 }
 
@@ -66,35 +67,20 @@ export function MainCommandPage({
   return (
     <TooltipProvider delayDuration={0}>
       <ResizablePanelGroup
-        direction="horizontal"
-        onLayout={(sizes: number[]) => {
-          document.cookie = `react-resizable-panels:layout:mail=${JSON.stringify(
-            sizes,
-          )}`;
-        }}
+        orientation="horizontal"
         className="h-full items-stretch"
       >
         <ResizablePanel
-          defaultSize={defaultLayout[0]}
+          defaultSize={`${defaultLayout[0]}%`}
           collapsedSize={navCollapsedSize}
           collapsible={true}
-          minSize={15}
-          maxSize={20}
-          onCollapse={() => {
-            setIsCollapsed(true);
-            document.cookie = `react-resizable-panels:collapsed=${JSON.stringify(
-              true,
-            )}`;
-          }}
-          onResize={() => {
-            setIsCollapsed(false);
-            document.cookie = `react-resizable-panels:collapsed=${JSON.stringify(
-              false,
-            )}`;
-          }}
+          minSize={165}
+          maxSize="20%"
+          onResize={({ inPixels }) =>
+            setIsCollapsed(Math.floor(inPixels) <= navCollapsedSize)
+          }
           className={cn(
-            isCollapsed &&
-              'min-w-[50px] transition-all duration-300 ease-in-out',
+            isCollapsed && 'transition-all duration-300 ease-in-out',
             'flex h-screen flex-col',
           )}
         >
@@ -162,9 +148,9 @@ export function MainCommandPage({
         </ResizablePanel>
         <ResizableHandle withHandle />
         <ResizablePanel
-          defaultSize={defaultLayout[1]}
-          minSize={30}
-          className="flex h-screen flex-col min-w-[290px]"
+          defaultSize={`${defaultLayout[1]}%`}
+          minSize={290}
+          className="flex h-screen flex-col"
         >
           <div className="flex items-center pl-4 pr-2 py-2">
             <h1 className="text-xl font-bold cursor-default">Commands</h1>
@@ -173,7 +159,7 @@ export function MainCommandPage({
             </div>
           </div>
           <Separator />
-          <div className="bg-background/95 p-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="bg-background/95 p-4 backdrop-blur-sm supports-backdrop-filter:bg-background/60">
             <SearchForm />
           </div>
           {selectedTagId && (
@@ -193,7 +179,7 @@ export function MainCommandPage({
           </ScrollArea>
         </ResizablePanel>
         <ResizableHandle withHandle />
-        <ResizablePanel defaultSize={defaultLayout[2]} minSize={30}>
+        <ResizablePanel defaultSize={`${defaultLayout[2]}%`} minSize="30%">
           <CommandDisplay
             command={
               commands.find((item) => item.id === command.selected) || null

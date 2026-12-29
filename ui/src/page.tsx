@@ -15,7 +15,7 @@ export default function CommandPage() {
           commands={commands ? commands : []}
           defaultLayout={defaultLayout}
           defaultCollapsed={defaultCollapsed}
-          navCollapsedSize={4}
+          navCollapsedSize={50}
         />
         <Toaster />
       </div>

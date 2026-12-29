@@ -57,7 +57,7 @@ export function UseCommandBox({
   return (
     <div className="relative w-full">
       <Textarea
-        className="min-h-0 max-h-[76px] py-[7px] pr-16 bg-accent font-robotomono shadow resize-none"
+        className="min-h-0 max-h-[76px] py-[7px] pr-16 bg-accent font-robotomono shadow-sm resize-none"
         ref={(textarea) => {
           if (textarea) {
             textarea.style.height = '0px';
