@@ -168,10 +168,10 @@ The two gifs show an example of updating and deleting a command respectively.
 
 You can always find the latest release on our [Releases Page](https://github.com/danyal002/cmd-stack/releases/latest). The release assets include:
 
--   **GUI App:** A universal DMG named `CmdStack-GUI_<tag>.dmg`
+-   **GUI App:** A universal DMG named `CmdStack-<tag>.dmg` (requires macOS 13.3 or later)
 -   **CLI App:** Two builds are available depending on your CPU architecture:
-    -   `cmdstack-cli-x86_64-apple-darwin_<tag>.zip`
-    -   `cmdstack-cli-aarch64-apple-darwin_<tag>.zip`
+    -   `cmdstack-cli-x86_64-apple-darwin-<tag>.zip`
+    -   `cmdstack-cli-aarch64-apple-darwin-<tag>.zip`
 
 ### GUI Installation
 
