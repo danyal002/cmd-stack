@@ -6,9 +6,9 @@ import { Input } from '../ui/input';
 
 interface ParamViewerProps {
   parameters: Parameter[];
-  generatedValues: string[];
-  blankParamValues: string[];
-  setBlankParam: (index: number, value: string) => void;
+  /** What the user entered, or the generated value for random parameters */
+  values: string[];
+  onChangeValue: (parameter: number, value: string) => void;
   onFocusParameter: (parameter: number | null) => void;
 }
 
@@ -19,30 +19,24 @@ export function parameterInputId(parameter: number): string {
 
 export function ParamViewer({
   parameters,
-  generatedValues,
-  blankParamValues,
-  setBlankParam,
+  values,
+  onChangeValue,
   onFocusParameter,
 }: ParamViewerProps) {
   return (
     <div className="grid grid-cols-[fit-content(45%)_1fr] items-center gap-x-4 gap-y-3 text-sm">
       {parameters.map((parameter, index) => {
         if (isUserProvided(parameter)) {
-          let blankIndex = parameters
-            .slice(0, index)
-            .filter(isUserProvided).length;
-
           return (
             <BlankParam
               key={index}
               id={parameterInputId(index)}
-              setBlankParam={setBlankParam}
+              value={values[index]}
+              onChange={(value) => onChangeValue(index, value)}
               onFocus={() => onFocusParameter(index)}
               onBlur={() => onFocusParameter(null)}
-              blankIndex={blankIndex}
               label={parameter.name ?? unnamedLabel(parameters, index)}
               colour={parameterColour(parameters, index)}
-              blankParamValue={blankParamValues[blankIndex]}
               defaultValue={
                 parameter.type === ParameterType.Default
                   ? parameter.data.value
@@ -56,7 +50,7 @@ export function ParamViewer({
               key={index}
               parameter={parameter}
               colour={parameterColour(parameters, index)}
-              generatedValue={generatedValues[index] ?? ''}
+              generatedValue={values[index]}
             />
           );
         }
@@ -115,30 +109,23 @@ interface BlankParamProps {
   id: string;
   onFocus: () => void;
   onBlur: () => void;
-  blankIndex: number;
   label: string;
   colour?: string;
-  blankParamValue: string;
+  value: string;
   defaultValue?: string;
-  setBlankParam: (index: number, value: string) => void;
+  onChange: (value: string) => void;
 }
 
 function BlankParam({
   id,
   onFocus,
   onBlur,
-  blankIndex,
   label,
   colour,
-  blankParamValue,
+  value,
   defaultValue,
-  setBlankParam,
+  onChange,
 }: BlankParamProps) {
-  function onChange(e: React.ChangeEvent<HTMLInputElement>): void {
-    const input = e.target.value;
-    setBlankParam(blankIndex, input);
-  }
-
   return (
     <>
       <Label htmlFor={id} className="font-normal">
@@ -151,8 +138,8 @@ function BlankParam({
         autoCapitalize="off"
         autoCorrect="off"
         placeholder={defaultValue ?? 'Fill in'}
-        value={blankParamValue}
-        onChange={onChange}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
         className="font-robotomono placeholder:font-sans"
       />
     </>

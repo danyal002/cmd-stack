@@ -20,7 +20,7 @@ import {
   placeholder as placeholderExtension,
 } from '@codemirror/view';
 import { WandSparkles } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef } from 'react';
 import { CodeBar } from './code-bar';
 import { parameters } from './parameters';
 import { isPython, language, syntaxColours } from './syntax';
@@ -66,8 +66,14 @@ interface ScriptEditorProps {
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
-  /** Buttons to show above the text */
-  actions?: React.ReactNode;
+  /** Whether this is part of a box which has its own bar */
+  isEmbedded?: boolean;
+  ref?: React.Ref<ScriptEditorHandle>;
+}
+
+export interface ScriptEditorHandle {
+  focus: () => void;
+  format: () => void;
 }
 
 export function ScriptEditor({
@@ -77,7 +83,8 @@ export function ScriptEditor({
   placeholder = '',
   autoFocus = false,
   className,
-  actions,
+  isEmbedded = false,
+  ref,
 }: ScriptEditorProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>(null);
@@ -160,19 +167,22 @@ export function ScriptEditor({
     view.focus();
   }
 
+  useImperativeHandle(ref, () => ({
+    // The editor may still be hidden
+    focus: () => requestAnimationFrame(() => viewRef.current?.focus()),
+    format: onFormat,
+  }));
+
+  if (isEmbedded) return <div ref={parentRef} className={className} />;
+
   return (
     <div className={cn('script-editor', className)}>
-      {(actions || isScript(value)) && (
+      {isScript(value) && (
         <CodeBar>
-          {isScript(value) ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onFormat}>
-              <WandSparkles />
-              Format
-            </Button>
-          ) : (
-            <span />
-          )}
-          {actions}
+          <Button type="button" variant="ghost" size="sm" onClick={onFormat}>
+            <WandSparkles />
+            Format
+          </Button>
         </CodeBar>
       )}
       <div ref={parentRef} />
