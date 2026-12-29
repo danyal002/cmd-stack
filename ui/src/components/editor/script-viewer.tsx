@@ -128,7 +128,6 @@ export function ScriptViewer({
   function dynamicExtensions(doc: Text) {
     return [
       language(doc),
-      doc.lines > 1 ? lineNumbers() : [],
       values
         ? highlightValues(values, parameters, activeParameter)
         : parameterHighlighting,
@@ -142,6 +141,7 @@ export function ScriptViewer({
       parent: parentRef.current!,
       doc,
       extensions: [
+        lineNumbers(),
         dynamicRef.current.of(dynamicExtensions(doc)),
         syntaxColours,
         EditorView.lineWrapping,
