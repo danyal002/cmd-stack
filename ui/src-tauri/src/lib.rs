@@ -26,9 +26,14 @@ use logic::{
     },
 };
 use serde::{Deserialize, Serialize};
-use tauri::{Manager, RunEvent, State};
+use tauri::{
+    AppHandle, Emitter, Manager, RunEvent, State, Wry,
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+};
 use tauri_plugin_dialog::DialogExt;
 use thiserror::Error;
+
+const SETTINGS_MENU_ID: &str = "settings";
 
 pub struct Ui {
     logic: RwLock<Logic>,
@@ -68,6 +73,8 @@ pub enum UiError {
     NoEditor,
     #[error("{0}")]
     Editor(io::Error),
+    #[error("Failed to open the website: {0}")]
+    OpenWebsite(io::Error),
 }
 
 // we must manually implement serde::Serialize (https://github.com/tauri-apps/tauri/discussions/8805)
@@ -469,6 +476,33 @@ fn update_command_last_used(command_id: i64, state: State<Ui>) -> Result<(), UiE
     Err(UiError::Race)
 }
 
+/// The frontend cannot choose the URL, so that it cannot open anything else
+#[tauri::command]
+fn open_repository() -> Result<(), UiError> {
+    std::process::Command::new("open")
+        .arg("https://github.com/danyal002/cmd-stack")
+        .status()
+        .map_err(UiError::OpenWebsite)?;
+    Ok(())
+}
+
+/// Adds the settings to the default menu, in the usual place for macOS apps
+fn create_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::default(app)?;
+    if let Some(app_menu) = menu.items()?.first().and_then(|item| item.as_submenu()) {
+        let settings = MenuItem::with_id(
+            app,
+            SETTINGS_MENU_ID,
+            "Settings…",
+            true,
+            Some("CmdOrCtrl+,"),
+        )?;
+        // After "About" and its separator
+        app_menu.insert_items(&[&settings, &PredefinedMenuItem::separator(app)?], 2)?;
+    }
+    Ok(menu)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let logic = Logic::try_default()
@@ -477,6 +511,13 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .menu(create_menu)
+        .on_menu_event(|app, event| {
+            if event.id() == SETTINGS_MENU_ID {
+                // The settings are part of the frontend
+                let _ = app.emit("open-settings", ());
+            }
+        })
         .manage(Ui {
             logic: logic.into(),
             edit_sessions: Mutex::default(),
@@ -502,7 +543,8 @@ pub fn run() {
             list_editors,
             choose_other_editor,
             open_in_editor,
-            read_editor_changes
+            read_editor_changes,
+            open_repository
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

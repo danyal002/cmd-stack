@@ -6,6 +6,7 @@ const SHORTCUTS = [
   { keys: '⌘ N', description: 'Add a command' },
   { keys: '⌘ K', description: 'Search' },
   { keys: '⌘ S', description: 'Save your changes' },
+  { keys: '⌘ ,', description: 'Settings' },
 ];
 
 /** Shown when no command is selected */
