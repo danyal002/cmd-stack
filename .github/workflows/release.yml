@@ -5,6 +5,9 @@ on:
         tags:
             - "v1.*"
 
+permissions:
+    contents: read
+
 jobs:
     build-cli:
         runs-on: macos-latest
@@ -15,10 +18,10 @@ jobs:
             matrix:
                 cli_target: ["x86_64-apple-darwin", "aarch64-apple-darwin"]
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
 
             - name: Cache Cargo registry and build files
-              uses: actions/cache@v4
+              uses: actions/cache@v6
               with:
                   path: |
                       ~/.cargo/registry
@@ -40,7 +43,7 @@ jobs:
                   zip cmdstack-cli-${{ matrix.cli_target }}-${{ github.ref_name }}.zip cmdstack
 
             - name: Upload CLI Artifact
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v7
               with:
                   name: cli-${{ matrix.cli_target }}-${{ github.ref_name }}
                   path: ${{ github.workspace }}/cli/cmdstack-cli-${{ matrix.cli_target }}-${{ github.ref_name }}.zip
@@ -52,10 +55,10 @@ jobs:
             run:
                 working-directory: ui
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
 
             - name: Setup Node for UI
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v7
               with:
                   node-version: lts/*
                   cache-dependency-path: "ui/yarn.lock"
@@ -70,11 +73,7 @@ jobs:
               run: yarn install --frozen-lockfile
 
             - name: Build Tauri UI
-              uses: tauri-apps/tauri-action@v0
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-              with:
-                  args: "--target universal-apple-darwin"
+              run: yarn tauri build --target universal-apple-darwin
 
             - name: Copy DMG Artifact to Artifacts Folder
               run: |
@@ -82,7 +81,7 @@ jobs:
                   cp ../target/universal-apple-darwin/release/bundle/dmg/*.dmg artifacts/CmdStack-${{ github.ref_name }}.dmg
 
             - name: Upload Tauri Artifact (DMG)
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v7
               with:
                   name: CmdStack-Desktop-${{ github.ref_name }}
                   path: ${{ github.workspace }}/ui/artifacts/CmdStack-${{ github.ref_name }}.dmg
@@ -96,19 +95,19 @@ jobs:
         steps:
 
             - name: Download CLI Artifact (x86_64)
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                   name: cli-x86_64-apple-darwin-${{ github.ref_name }}
                   path: artifacts/cli_x86
 
             - name: Download CLI Artifact (aarch64)
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                   name: cli-aarch64-apple-darwin-${{ github.ref_name }}
                   path: artifacts/cli_aarch64
 
             - name: Download Tauri Artifact
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@v8
               with:
                   name: CmdStack-Desktop-${{ github.ref_name }}
                   path: artifacts/tauri
