@@ -59,6 +59,7 @@ impl serde::Serialize for UiError {
 pub struct DisplayCommand {
     pub id: i64,
     pub last_used: i64,
+    pub name: Option<String>,
     pub command: String,
     pub tag: Option<String>,
     pub note: Option<String>,
@@ -70,6 +71,7 @@ impl From<&Command> for DisplayCommand {
         DisplayCommand {
             id: c.id,
             last_used: c.last_used,
+            name: c.internal_command.name.clone(),
             command: c.internal_command.command.clone(),
             tag: c.internal_command.tag.clone(),
             note: c.internal_command.note.clone(),

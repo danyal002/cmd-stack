@@ -33,16 +33,29 @@ pub enum HandleUpdateError {
 ///
 /// Arguments:
 /// - cur_command: String - The current command text
+/// - cur_name: Option<String> - The current name of the command
 /// - cur_note: Option<String> - The current note of the command
 /// - cur_tag: Option<String> - The current tag of the command
 /// - cur_favourite: bool - The current favourite status of the command
 pub fn prompt_user_for_command(
     cur_command: InternalCommand,
 ) -> Result<InternalCommand, InquireError> {
-    let command = Text::new(&format_output("<bold>Command</bold>:"))
-        .with_initial_value(&cur_command.command)
-        .with_validator(CommandInputValidator)
-        .prompt()?;
+    // Prompts are limited to a single line, which would break scripts
+    let command = if cur_command.is_script() {
+        println!("Scripts cannot be edited here yet. Use the GUI to edit the script.");
+        cur_command.command
+    } else {
+        Text::new(&format_output("<bold>Command</bold>:"))
+            .with_initial_value(&cur_command.command)
+            .with_validator(CommandInputValidator)
+            .prompt()?
+    };
+
+    let name = Text::new(&format_output(
+        "<bold>Name</bold> <italics>(Leave blank to skip)</italics><bold>:</bold>",
+    ))
+    .with_initial_value(&cur_command.name.unwrap_or_default())
+    .prompt()?;
 
     let tag = Text::new(&format_output(
         "<bold>Tag</bold> <italics>(Leave blank to skip)</italics><bold>:</bold>",
@@ -62,6 +75,7 @@ pub fn prompt_user_for_command(
         == "Yes";
 
     Ok(InternalCommand {
+        name: none_if_empty(name),
         command,
         tag: none_if_empty(tag),
         note: none_if_empty(note),

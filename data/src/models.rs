@@ -4,10 +4,19 @@ use serde::{Deserialize, Serialize};
 /// Represents the properties of a command that the user will
 /// have knowledge about
 pub struct InternalCommand {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub command: String,
     pub tag: Option<String>,
     pub note: Option<String>,
     pub favourite: bool,
+}
+
+impl InternalCommand {
+    /// Whether this is a script, rather than a single command
+    pub fn is_script(&self) -> bool {
+        self.command.trim().contains('\n')
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -67,6 +67,7 @@ impl SqliteDal {
     ) -> Result<Vec<Command>, SelectAllCommandsError> {
         let query = Query::select()
             .columns([
+                sqlite::Command::Name,
                 sqlite::Command::Command,
                 sqlite::Command::Tag,
                 sqlite::Command::Note,
@@ -101,6 +102,7 @@ impl SqliteDal {
             .into_iter()
             .map(|row| Command {
                 internal_command: InternalCommand {
+                    name: row.get("name"),
                     command: row.get("command"),
                     tag: row.get("tag"),
                     note: row.get("note"),
@@ -124,6 +126,7 @@ impl SqliteDal {
         let query = Query::insert()
             .into_table(sqlite::Command::Table)
             .columns([
+                sqlite::Command::Name,
                 sqlite::Command::Command,
                 sqlite::Command::Tag,
                 sqlite::Command::Note,
@@ -131,6 +134,7 @@ impl SqliteDal {
                 sqlite::Command::LastUsed,
             ])
             .values_panic([
+                command.name.into(),
                 command.command.into(),
                 command.tag.into(),
                 command.note.into(),
@@ -163,6 +167,7 @@ impl SqliteDal {
         let mut builder = Query::insert()
             .into_table(sqlite::Command::Table)
             .columns([
+                sqlite::Command::Name,
                 sqlite::Command::Command,
                 sqlite::Command::Tag,
                 sqlite::Command::Note,
@@ -174,6 +179,7 @@ impl SqliteDal {
         for command in commands {
             builder
                 .values([
+                    command.name.into(),
                     command.command.into(),
                     command.tag.into(),
                     command.note.into(),
@@ -246,6 +252,7 @@ impl SqliteDal {
         let query = Query::update()
             .table(sqlite::Command::Table)
             .values([
+                (sqlite::Command::Name, new_command_props.name.into()),
                 (sqlite::Command::Command, new_command_props.command.into()),
                 (sqlite::Command::Tag, new_command_props.tag.into()),
                 (sqlite::Command::Note, new_command_props.note.into()),

@@ -1,7 +1,9 @@
-use sea_query::{ColumnDef, Iden, SqliteQueryBuilder, Table};
+use super::migrations::migrate;
+use sea_query::Iden;
+use sqlx::SqlitePool;
 use sqlx::sqlite::SqliteConnectOptions;
-use sqlx::{AssertSqlSafe, SqlitePool};
 use std::fs;
+use std::path::Path;
 use std::str::FromStr;
 use thiserror::Error;
 
@@ -16,8 +18,11 @@ pub enum SqliteDbConnectionError {
     #[error("Could not connect to the file: {0}")]
     PoolInitialization(#[source] sqlx::Error),
 
-    #[error("Could not create command table: {0}")]
-    Command(#[source] sqlx::Error),
+    #[error("Could not upgrade the database: {0}")]
+    Migration(#[source] sqlx::Error),
+
+    #[error("Could not back up the database before upgrading it: {0}")]
+    Backup(#[source] std::io::Error),
 }
 
 pub(crate) struct SqliteConnectionPool {
@@ -31,9 +36,9 @@ impl SqliteConnectionPool {
             None => Self::default_db_path()?,
         };
 
-        let pool = Self::create_connection_pool(db_path).await?;
+        let pool = Self::create_connection_pool(&db_path).await?;
 
-        Self::create_tables(&pool).await?;
+        migrate(&pool, Path::new(&db_path)).await?;
 
         Ok(SqliteConnectionPool { pool })
     }
@@ -62,43 +67,14 @@ impl SqliteConnectionPool {
         })
     }
 
-    async fn create_connection_pool(
-        db_path: String,
-    ) -> Result<SqlitePool, SqliteDbConnectionError> {
-        let connect_options = SqliteConnectOptions::from_str(&db_path)
+    async fn create_connection_pool(db_path: &str) -> Result<SqlitePool, SqliteDbConnectionError> {
+        let connect_options = SqliteConnectOptions::from_str(db_path)
             .map_err(SqliteDbConnectionError::SqliteOptionsInitialization)?
             .create_if_missing(true);
 
         SqlitePool::connect_with(connect_options)
             .await
             .map_err(SqliteDbConnectionError::PoolInitialization)
-    }
-
-    /// Initializes the tables in the Sqlite database if they do not exist
-    async fn create_tables(pool: &SqlitePool) -> Result<(), SqliteDbConnectionError> {
-        let command_table_sql = Table::create()
-            .table(Command::Table)
-            .if_not_exists()
-            .col(
-                ColumnDef::new(Command::Id)
-                    .integer()
-                    .not_null()
-                    .primary_key()
-                    .auto_increment(),
-            )
-            .col(ColumnDef::new(Command::Command).string().not_null())
-            .col(ColumnDef::new(Command::Tag).string())
-            .col(ColumnDef::new(Command::Note).string())
-            .col(ColumnDef::new(Command::LastUsed).integer().default(0))
-            .col(ColumnDef::new(Command::Favourite).boolean().default(false))
-            .build(SqliteQueryBuilder);
-
-        // The query is built from constants only
-        sqlx::query(AssertSqlSafe(command_table_sql))
-            .execute(pool)
-            .await
-            .map(|_| ())
-            .map_err(SqliteDbConnectionError::Command)
     }
 }
 
@@ -107,6 +83,7 @@ impl SqliteConnectionPool {
 pub enum Command {
     Table,
     Id,
+    Name,
     Command,
     Tag,
     Note,

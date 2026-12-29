@@ -26,6 +26,7 @@ const FormSchema = z.object({
   command: z.string().min(1, {
     message: 'Command must be at least 1 character.',
   }),
+  name: z.string(),
   tag: z.string(),
   note: z.string(),
   favourite: z.boolean(),
@@ -42,6 +43,7 @@ export function AddForm({ onSuccess }: AddFormProps) {
     resolver: zodResolver(FormSchema),
     defaultValues: {
       command: '',
+      name: '',
       tag: '',
       note: '',
       favourite: false,
@@ -87,6 +89,22 @@ export function AddForm({ onSuccess }: AddFormProps) {
                 />
               </FormControl>
               <FormDescription>This is your command.</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Name</FormLabel>
+              <FormControl>
+                <Input placeholder="Insert a random user" {...field} />
+              </FormControl>
+              <FormDescription>
+                This is an optional name for the command.
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

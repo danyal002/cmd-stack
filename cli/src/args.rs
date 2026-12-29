@@ -39,6 +39,10 @@ pub struct AddArgs {
     /// The command to add to your stack
     pub command: Option<String>,
 
+    /// The name of the command
+    #[clap(long = "name")]
+    pub name: Option<String>,
+
     /// Notes relating to the command
     #[clap(long = "note", short = 'n')]
     pub note: Option<String>,
@@ -55,7 +59,7 @@ pub struct AddArgs {
 /// Arguments for searching and printing commands
 #[derive(Debug, Args, Clone)]
 pub struct SearchArgs {
-    /// The text used to search commands, tags and notes
+    /// The text used to search names, commands, tags and notes
     pub command: Option<String>,
 
     /// The text used to filter by tag when searching

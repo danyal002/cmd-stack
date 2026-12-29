@@ -15,16 +15,21 @@ const SUBSTRING: u32 = 2;
 const FUZZY: u32 = 1;
 
 // How important each field is
+const NAME_WEIGHT: u32 = 4;
 const COMMAND_WEIGHT: u32 = 3;
 const TAG_WEIGHT: u32 = 2;
 const NOTE_WEIGHT: u32 = 1;
 
-/// Added when a multi-term query appears verbatim in the command
+/// The score for matching the contents of a script. This is the lowest possible score and does
+/// not depend on how well it matches, since long scripts contain most words.
+const SCRIPT_SCORE: u32 = 1;
+
+/// Added when a multi-term query appears verbatim in the name or command
 const PHRASE_BONUS: u32 = 10;
 
 /// Returns the commands matching the search, best match first.
 ///
-/// - `text` is matched against the command, tag and note
+/// - `text` is matched against the name, command, tag and note
 /// - `tag` is matched against the tag only
 /// - `keep_order` filters the commands without re-ordering them
 ///
@@ -75,14 +80,22 @@ fn score(
     fuzzy: bool,
 ) -> Option<u32> {
     let props = &command.internal_command;
+    let is_script = props.is_script();
+    let name = props.name.as_deref().unwrap_or_default().to_lowercase();
     let text = props.command.to_lowercase();
     let tag = props.tag.as_deref().unwrap_or_default().to_lowercase();
     let note = props.note.as_deref().unwrap_or_default().to_lowercase();
 
     let mut total = 0;
     for term in text_terms {
+        let command_score = if is_script {
+            text.contains(term) as u32 * SCRIPT_SCORE
+        } else {
+            match_quality(term, &text, fuzzy) * COMMAND_WEIGHT
+        };
         let best = [
-            match_quality(term, &text, fuzzy) * COMMAND_WEIGHT,
+            match_quality(term, &name, fuzzy) * NAME_WEIGHT,
+            command_score,
             match_quality(term, &tag, fuzzy) * TAG_WEIGHT,
             match_quality(term, &note, fuzzy) * NOTE_WEIGHT,
         ]
@@ -95,7 +108,8 @@ fn score(
         total += Some(match_quality(term, &tag, fuzzy)).filter(|q| *q > 0)? * TAG_WEIGHT;
     }
 
-    if text_terms.len() > 1 && text.contains(&text_terms.join(" ")) {
+    let phrase = text_terms.join(" ");
+    if text_terms.len() > 1 && (name.contains(&phrase) || !is_script && text.contains(&phrase)) {
         total += PHRASE_BONUS;
     }
 
@@ -172,6 +186,7 @@ mod tests {
             id,
             last_used: 0,
             internal_command: InternalCommand {
+                name: None,
                 command: command.to_string(),
                 tag: Some(tag.to_string()).filter(|t| !t.is_empty()),
                 note: Some(note.to_string()).filter(|n| !n.is_empty()),
@@ -262,5 +277,25 @@ mod tests {
         commands.reverse();
         let results = search(commands, Some("ps"), None, true);
         assert_eq!(results.iter().map(|c| c.id).collect::<Vec<_>>(), vec![5, 2]);
+    }
+
+    #[test]
+    fn test_names_rank_first_and_scripts_last() {
+        let mut commands = stack();
+        let mut named = command(6, "./run.sh", "", "");
+        named.internal_command.name = Some("Docker cleanup".to_string());
+        commands.push(named);
+        let script = "#!/bin/bash\ndocker logs web\ndocker ps";
+        commands.insert(0, command(7, script, "", ""));
+
+        let ids = |text| -> Vec<i64> {
+            let results = search(commands.clone(), Some(text), None, false);
+            results.iter().map(|c| c.id).collect()
+        };
+        assert_eq!(ids("docker"), vec![6, 1, 2, 4, 7]);
+        assert_eq!(ids("docker logs"), vec![1, 7]);
+        // Typos are matched in names, but not in scripts
+        assert_eq!(ids("claenup"), vec![6]);
+        assert_eq!(ids("dokcer"), vec![6, 1, 2, 4]);
     }
 }

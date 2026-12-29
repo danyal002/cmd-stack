@@ -51,6 +51,12 @@ fn prompt_user_for_add_args(args: AddArgs) -> Result<InternalCommand, InquireErr
         .with_validator(CommandInputValidator)
         .prompt()?;
 
+    let name = Text::new(&format_output(
+        "<bold>Name</bold> <italics>(Leave blank to skip)</italics><bold>:</bold>",
+    ))
+    .with_initial_value(&args.name.unwrap_or_default())
+    .prompt()?;
+
     let tag = Text::new(&format_output(
         "<bold>Tag</bold> <italics>(Leave blank to skip)</italics><bold>:</bold>",
     ))
@@ -69,6 +75,7 @@ fn prompt_user_for_add_args(args: AddArgs) -> Result<InternalCommand, InquireErr
         == "Yes";
 
     Ok(InternalCommand {
+        name: none_if_empty(name),
         command,
         tag: none_if_empty(tag),
         note: none_if_empty(note),
@@ -82,6 +89,7 @@ impl TryFrom<AddArgs> for InternalCommand {
     fn try_from(args: AddArgs) -> Result<Self, Self::Error> {
         if let Some(command) = args.command {
             Ok(InternalCommand {
+                name: args.name,
                 command,
                 tag: args.tag,
                 note: args.note,
