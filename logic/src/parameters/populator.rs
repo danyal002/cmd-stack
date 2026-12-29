@@ -1,4 +1,4 @@
-use rand::{Rng, rngs::ThreadRng};
+use rand::{RngExt, rngs::ThreadRng};
 
 use super::{GenerateRandomValues, ParameterError, parser::SerializableParameter};
 use crate::Logic;
@@ -9,7 +9,7 @@ pub trait RandomNumberGenerator {
 
 impl RandomNumberGenerator for ThreadRng {
     fn generate_range(&mut self, low: i32, high: i32) -> i32 {
-        self.gen_range(low..=high)
+        self.random_range(low..=high)
     }
 }
 

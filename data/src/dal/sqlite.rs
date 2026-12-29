@@ -1,6 +1,6 @@
 use sea_query::{ColumnDef, Iden, SqliteQueryBuilder, Table};
-use sqlx::SqlitePool;
 use sqlx::sqlite::SqliteConnectOptions;
+use sqlx::{AssertSqlSafe, SqlitePool};
 use std::fs;
 use std::str::FromStr;
 use thiserror::Error;
@@ -93,7 +93,8 @@ impl SqliteConnectionPool {
             .col(ColumnDef::new(Command::Favourite).boolean().default(false))
             .build(SqliteQueryBuilder);
 
-        sqlx::query(&command_table_sql)
+        // The query is built from constants only
+        sqlx::query(AssertSqlSafe(command_table_sql))
             .execute(pool)
             .await
             .map(|_| ())

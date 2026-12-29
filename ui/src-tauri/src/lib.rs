@@ -286,7 +286,6 @@ pub fn run() {
         .manage(Ui {
             logic: logic.into(),
         })
-        .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![
             list_commands,
             add_command,
