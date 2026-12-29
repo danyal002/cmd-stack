@@ -1,7 +1,6 @@
-import { Button } from '@/components/ui/button';
 import { clearError, showError } from '@/lib/notifications';
 import { formatScript } from '@/lib/format';
-import { cn, isScript } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { FilledCommand } from '@/types/parameter';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import {
@@ -27,9 +26,8 @@ import {
   lineNumbers,
   placeholder as placeholderExtension,
 } from '@codemirror/view';
-import { WandSparkles } from 'lucide-react';
 import { useEffect, useImperativeHandle, useRef } from 'react';
-import { CodeBar } from './code-bar';
+import { FormatButton } from './format-button';
 import { parameters, selectionInTemplate } from './parameters';
 import { isPython, language, syntaxColours } from './syntax';
 
@@ -39,10 +37,10 @@ function ifScript(command: StateCommand): StateCommand {
 }
 
 /** The parts which depend on the text */
-function dynamicExtensions(doc: Text) {
+function dynamicExtensions(doc: Text, alwaysNumberLines: boolean) {
   return [
     // A single command does not need line numbers
-    doc.lines > 1 ? lineNumbers() : [],
+    alwaysNumberLines || doc.lines > 1 ? lineNumbers() : [],
     language(doc),
   ];
 }
@@ -116,7 +114,7 @@ export function ScriptEditor({
       parent: parentRef.current!,
       doc,
       extensions: [
-        dynamic.of(dynamicExtensions(doc)),
+        dynamic.of(dynamicExtensions(doc, !isEmbedded)),
         parameters,
         history(),
         drawSelection(),
@@ -152,7 +150,9 @@ export function ScriptEditor({
             isPython(oldDoc) !== isPython(newDoc)
           ) {
             update.view.dispatch({
-              effects: dynamic.reconfigure(dynamicExtensions(newDoc)),
+              effects: dynamic.reconfigure(
+                dynamicExtensions(newDoc, !isEmbedded),
+              ),
             });
           }
           if (!update.transactions.some((t) => t.annotation(isExternal))) {
@@ -218,15 +218,10 @@ export function ScriptEditor({
 
   return (
     <div className={cn('script-editor', className)}>
-      {isScript(value) && (
-        <CodeBar>
-          <Button type="button" variant="ghost" size="sm" onClick={onFormat}>
-            <WandSparkles />
-            Format
-          </Button>
-        </CodeBar>
-      )}
       <div ref={parentRef} />
+      <div className="flex justify-end px-1 pb-1">
+        <FormatButton text={value} onFormat={onFormat} />
+      </div>
     </div>
   );
 }

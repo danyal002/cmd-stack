@@ -1,9 +1,9 @@
 import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { FilledCommand, Parameter } from '@/types/parameter';
-import { WandSparkles } from 'lucide-react';
 import { useRef } from 'react';
 import { CodeBar } from '../editor/code-bar';
+import { FormatButton } from '../editor/format-button';
 import { ScriptEditor, ScriptEditorHandle } from '../editor/script-editor';
 import { ScriptViewer } from '../editor/script-viewer';
 import { Button } from '../ui/button';
@@ -82,16 +82,11 @@ export function CommandBox({
           </TabButton>
         </div>
         <div className="flex items-center gap-1">
-          {tab === 'edit' && isScript(draft) && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => editorRef.current?.format()}
-            >
-              <WandSparkles />
-              <span className="sr-only @lg:not-sr-only">Format</span>
-            </Button>
+          {tab === 'edit' && (
+            <FormatButton
+              text={draft}
+              onFormat={() => editorRef.current?.format()}
+            />
           )}
           {hasUnsavedChanges ? (
             <>
