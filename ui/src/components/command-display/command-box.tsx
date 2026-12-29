@@ -110,7 +110,11 @@ export function CommandBox({
           <BarButton
             icon={isExpanded ? Minimize2 : Maximize2}
             label={isExpanded ? 'Shrink (Esc)' : 'Expand'}
-            onClick={onToggleExpanded}
+            onClick={() => {
+              onToggleExpanded();
+              // Continue where the cursor was
+              if (tab === 'edit') editorRef.current?.focus();
+            }}
           />
           {/* These can be found by expanding if there is no space */}
           <BarButton
