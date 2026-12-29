@@ -162,12 +162,15 @@ layer(base);
 }
 
 /* Not in a layer, since these have to override CodeMirror's own styles */
-.script-editor .cm-editor.cm-editor {
+.script-editor {
   @apply rounded-md border border-input text-sm shadow-xs;
 
-  &.cm-focused {
-    @apply border-ring ring-1 ring-ring outline-hidden;
+  &:has(.cm-focused) {
+    @apply border-ring ring-1 ring-ring;
   }
+}
+.script-editor .cm-editor.cm-editor {
+  @apply outline-hidden;
 }
 .script-editor .cm-editor .cm-scroller {
   @apply font-robotomono;

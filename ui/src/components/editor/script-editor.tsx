@@ -21,6 +21,7 @@ import {
 } from '@codemirror/view';
 import { WandSparkles } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { CodeBar } from './code-bar';
 import { parameters } from './parameters';
 import { isPython, language, syntaxColours } from './syntax';
 
@@ -65,6 +66,8 @@ interface ScriptEditorProps {
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
+  /** Buttons to show above the text */
+  actions?: React.ReactNode;
 }
 
 export function ScriptEditor({
@@ -74,6 +77,7 @@ export function ScriptEditor({
   placeholder = '',
   autoFocus = false,
   className,
+  actions,
 }: ScriptEditorProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>(null);
@@ -158,13 +162,18 @@ export function ScriptEditor({
 
   return (
     <div className={cn('script-editor', className)}>
-      {isScript(value) && (
-        <div className="mb-1 flex justify-end">
-          <Button type="button" variant="ghost" size="sm" onClick={onFormat}>
-            <WandSparkles />
-            Format
-          </Button>
-        </div>
+      {(actions || isScript(value)) && (
+        <CodeBar>
+          {isScript(value) ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onFormat}>
+              <WandSparkles />
+              Format
+            </Button>
+          ) : (
+            <span />
+          )}
+          {actions}
+        </CodeBar>
       )}
       <div ref={parentRef} />
     </div>
