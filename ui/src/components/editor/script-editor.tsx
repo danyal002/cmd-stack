@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { formatScript } from '@/lib/format';
 import { cn, isScript } from '@/lib/utils';
+import { FilledCommand } from '@/types/parameter';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import {
   defaultKeymap,
@@ -22,7 +23,7 @@ import {
 import { WandSparkles } from 'lucide-react';
 import { useEffect, useImperativeHandle, useRef } from 'react';
 import { CodeBar } from './code-bar';
-import { parameters } from './parameters';
+import { parameters, selectionInTemplate } from './parameters';
 import { isPython, language, syntaxColours } from './syntax';
 
 /** The parts which depend on the text */
@@ -73,6 +74,8 @@ interface ScriptEditorProps {
 
 export interface ScriptEditorHandle {
   focus: () => void;
+  /** Places the cursor at a position in the command that was made from this text */
+  focusAt: (filled: FilledCommand, position: number) => void;
   format: () => void;
 }
 
@@ -170,6 +173,21 @@ export function ScriptEditor({
   useImperativeHandle(ref, () => ({
     // The editor may still be hidden
     focus: () => requestAnimationFrame(() => viewRef.current?.focus()),
+    focusAt: (filled, position) =>
+      requestAnimationFrame(() => {
+        const view = viewRef.current;
+        if (!view) return;
+        const { anchor, head } = selectionInTemplate(
+          view.state,
+          filled,
+          position,
+        );
+        view.focus();
+        view.dispatch({
+          selection: { anchor, head },
+          effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
+        });
+      }),
     format: onFormat,
   }));
 

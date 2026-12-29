@@ -143,6 +143,10 @@ export function CommandBox({
             parameters={parameters}
             activeParameter={activeParameter}
             onClickParameter={onClickParameter}
+            onDoubleClick={(position) => {
+              onChangeTab('edit');
+              editorRef.current?.focusAt(filled, position);
+            }}
             onChange={isScript(draft) ? undefined : onChangeFilled}
             // Whether it can be changed is only applied when it is created
             key={String(isScript(draft))}

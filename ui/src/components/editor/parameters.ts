@@ -1,4 +1,8 @@
-import { ParameterType, ParameterUsage } from '@/types/parameter';
+import {
+  FilledCommand,
+  ParameterType,
+  ParameterUsage,
+} from '@/types/parameter';
 import {
   autocompletion,
   Completion,
@@ -6,7 +10,12 @@ import {
   snippet,
 } from '@codemirror/autocomplete';
 import { setDiagnostics } from '@codemirror/lint';
-import { Extension, StateEffect, StateField } from '@codemirror/state';
+import {
+  EditorState,
+  Extension,
+  StateEffect,
+  StateField,
+} from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -238,3 +247,34 @@ export const parameters: Extension = [
   parameterHighlighting,
   autocompletion({ override: [completeParameters], icons: false }),
 ];
+
+/** Converts a position in a filled in command to the selection in the text it was made from */
+export function selectionInTemplate(
+  state: EditorState,
+  filled: FilledCommand,
+  position: number,
+): { anchor: number; head: number } {
+  // Both have the same parameters, in the same order
+  const usages = state.field(usagesField);
+  const next = filled.values.findIndex((value) => position <= value.to);
+  if (next >= 0 && usages[next] && filled.values[next].from <= position) {
+    return { anchor: usages[next].from, head: usages[next].to };
+  }
+
+  // Values do not contain line breaks, so the lines are the same
+  const textBefore = filled.command.slice(0, position);
+  const lineStart = textBefore.lastIndexOf('\n') + 1;
+  const lineNumber = textBefore.split('\n').length;
+  const line = state.doc.line(Math.min(lineNumber, state.doc.lines));
+
+  const previous = (next >= 0 ? next : filled.values.length) - 1;
+  const isOnLine = previous >= 0 && filled.values[previous].from >= lineStart;
+  const offset =
+    isOnLine && usages[previous]
+      ? usages[previous].to + position - filled.values[previous].to
+      : line.from + position - lineStart;
+
+  // The text can also differ slightly because of escaped parameters
+  const anchor = Math.max(line.from, Math.min(offset, line.to));
+  return { anchor, head: anchor };
+}
