@@ -1,4 +1,5 @@
 import { cmdStackIconWithText } from './cmdStackIcon';
+import { Kbd } from './ui/kbd';
 
 const SHORTCUTS = [
   { keys: '⌘ N', description: 'Add a command' },
@@ -18,9 +19,7 @@ export function Welcome() {
         {SHORTCUTS.map(({ keys, description }) => (
           <div key={keys} className="contents">
             <dt className="justify-self-end">
-              <kbd className="rounded-sm border bg-muted px-1.5 py-0.5 font-sans text-xs">
-                {keys}
-              </kbd>
+              <Kbd>{keys}</Kbd>
             </dt>
             <dd>{description}</dd>
           </div>
