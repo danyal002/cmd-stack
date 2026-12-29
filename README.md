@@ -168,14 +168,23 @@ The two gifs show an example of updating and deleting a command respectively.
 
 You can always find the latest release on our [Releases Page](https://github.com/danyal002/cmd-stack/releases/latest). The release assets include:
 
--   **GUI App:** A universal DMG named `CmdStack-GUI_<tag>.dmg`
+-   **GUI App:** A universal DMG named `CmdStack-<tag>.dmg` (requires macOS 13.3 or later)
 -   **CLI App:** Two builds are available depending on your CPU architecture:
-    -   `cmdstack-cli-x86_64-apple-darwin_<tag>.zip`
-    -   `cmdstack-cli-aarch64-apple-darwin_<tag>.zip`
+    -   `cmdstack-cli-x86_64-apple-darwin-<tag>.zip`
+    -   `cmdstack-cli-aarch64-apple-darwin-<tag>.zip`
 
 ### GUI Installation
 
-Installing the GUI is as simple opening the DMG and following the instructions to install.
+Open the DMG and drag CmdStack to your Applications folder.
+
+CmdStack is not notarized by Apple, so macOS blocks it the first time you open it. To allow it:
+
+1. Open CmdStack, and dismiss the warning.
+2. Go to **System Settings > Privacy & Security**, and click **Open Anyway** next to the message about CmdStack.
+
+Alternatively, run `xattr -dr com.apple.quarantine /Applications/CmdStack.app`.
+
+The first time you execute a command in the terminal from CmdStack, macOS asks for permission to control your terminal. You may be asked again after updating.
 
 ### CLI Installation
 
