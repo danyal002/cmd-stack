@@ -1,3 +1,4 @@
+import { useLineWrapping } from '@/lib/line-wrapping';
 import { cn } from '@/lib/utils';
 import { FilledValue, Parameter } from '@/types/parameter';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -121,6 +122,7 @@ export function ScriptViewer({
 }: ScriptViewerProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>(null);
+  const lineWrapping = useLineWrapping(viewRef);
   const dynamicRef = useRef(new Compartment());
   const callbacksRef = useRef({ onClickParameter, onDoubleClick, onChange });
   callbacksRef.current = { onClickParameter, onDoubleClick, onChange };
@@ -144,7 +146,7 @@ export function ScriptViewer({
         lineNumbers(),
         dynamicRef.current.of(dynamicExtensions(doc)),
         syntaxColours,
-        EditorView.lineWrapping,
+        lineWrapping,
         EditorState.readOnly.of(!isEditable),
         EditorView.editable.of(isEditable),
         // Allows the script to be focused, so that it can be searched and scrolled

@@ -1,5 +1,6 @@
 import { clearError, showError } from '@/lib/notifications';
 import { formatScript } from '@/lib/format';
+import { useLineWrapping } from '@/lib/line-wrapping';
 import { cn } from '@/lib/utils';
 import { FilledCommand } from '@/types/parameter';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
@@ -26,6 +27,7 @@ import {
   placeholder as placeholderExtension,
 } from '@codemirror/view';
 import { useEffect, useImperativeHandle, useRef } from 'react';
+import { WrapButton } from './bar-button';
 import { FormatButton } from './format-button';
 import { parameters, selectionInTemplate } from './parameters';
 import { isPython, language, syntaxColours } from './syntax';
@@ -93,6 +95,7 @@ export function ScriptEditor({
 }: ScriptEditorProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>(null);
+  const lineWrapping = useLineWrapping(viewRef);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -113,7 +116,7 @@ export function ScriptEditor({
         closeBrackets(),
         highlightSelectionMatches(),
         syntaxColours,
-        EditorView.lineWrapping,
+        lineWrapping,
         EditorView.contentAttributes.of({
           // Otherwise, dialogs skip the editor when using shift+tab
           tabindex: '0',
@@ -205,7 +208,8 @@ export function ScriptEditor({
   return (
     <div className={cn('script-editor', className)}>
       <div ref={parentRef} />
-      <div className="flex justify-end px-1 pb-1">
+      <div className="flex justify-end gap-1 px-1 pb-1">
+        <WrapButton />
         <FormatButton text={value} onFormat={onFormat} />
       </div>
     </div>

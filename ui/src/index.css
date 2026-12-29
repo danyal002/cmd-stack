@@ -176,7 +176,7 @@ layer(base);
   @apply outline-hidden;
 }
 .script-editor .cm-editor .cm-scroller {
-  @apply font-robotomono;
+  @apply rounded-b-[calc(var(--radius-md)-1px)] font-robotomono;
   line-height: 20px;
 }
 .script-editor .cm-editor .cm-content {
@@ -190,7 +190,8 @@ layer(base);
   @apply text-muted-foreground;
 }
 .script-editor .cm-editor .cm-gutters {
-  @apply rounded-l-md border-none bg-transparent text-muted-foreground/60;
+  /* Lines are scrolled behind this if they are not wrapped */
+  @apply border-none bg-background text-muted-foreground/60;
 }
 .script-editor .cm-editor .cm-cursor {
   border-left-color: hsl(var(--foreground));
