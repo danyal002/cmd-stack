@@ -1,0 +1,184 @@
+{
+    "commands": [
+        {
+            "command": "git log --oneline --graph --all -n @{20}",
+            "tag": "git/history",
+            "note": "Compact graph of recent commits across all branches",
+            "favourite": true
+        },
+        {
+            "command": "git diff `HEAD@{1}` HEAD",
+            "tag": "git/history",
+            "note": "What changed since the last time HEAD moved, such as after a pull",
+            "favourite": false
+        },
+        {
+            "command": "git log `@{u}..HEAD` --oneline",
+            "tag": "git/history",
+            "note": "Commits you have not pushed yet",
+            "favourite": false
+        },
+        {
+            "command": "git switch -c @{feature}/@{}",
+            "tag": "git/branch",
+            "note": "Create and switch to a new branch",
+            "favourite": true
+        },
+        {
+            "command": "git commit --amend --no-edit",
+            "tag": "git/commit",
+            "note": "Add staged changes to the last commit, keeping its message",
+            "favourite": false
+        },
+        {
+            "command": "git stash push -u -m \"@{wip}\"",
+            "tag": "git/stash",
+            "note": "Stash everything, including untracked files",
+            "favourite": false
+        },
+        {
+            "command": "docker run --rm -it @{ubuntu:latest} @{bash}",
+            "tag": "docker/run",
+            "note": "Open a shell in a throwaway container",
+            "favourite": true
+        },
+        {
+            "command": "docker run -d --name pg-@{string[4,6]} -e POSTGRES_PASSWORD=@{string[16,24]} -p @{5432}:5432 postgres:@{17}",
+            "tag": "docker/databases",
+            "note": "Postgres with a random name and password",
+            "favourite": false
+        },
+        {
+            "command": "docker logs -f --tail @{100} @{}",
+            "tag": "docker/debug",
+            "note": "Follow the logs of a container",
+            "favourite": false
+        },
+        {
+            "command": "docker exec -it @{} @{sh}",
+            "tag": "docker/debug",
+            "note": "Open a shell in a running container",
+            "favourite": false
+        },
+        {
+            "command": "docker compose up -d --build",
+            "tag": "docker/compose",
+            "note": "Rebuild and start all services in the background",
+            "favourite": true
+        },
+        {
+            "command": "kubectl get pods -n @{default} -o wide",
+            "tag": "kubernetes/pods",
+            "note": "List pods with their node and IP",
+            "favourite": false
+        },
+        {
+            "command": "kubectl logs -f deployment/@{} -n @{default} --tail=@{100}",
+            "tag": "kubernetes/debug",
+            "note": "Follow the logs of a deployment",
+            "favourite": true
+        },
+        {
+            "command": "kubectl port-forward svc/@{} @{8080}:@{80} -n @{default}",
+            "tag": "kubernetes/debug",
+            "note": "Reach a service in the cluster from localhost",
+            "favourite": false
+        },
+        {
+            "command": "kubectl rollout restart deployment/@{} -n @{default}",
+            "tag": "kubernetes/deployments",
+            "note": "Restart a deployment without downtime",
+            "favourite": false
+        },
+        {
+            "command": "aws s3 sync @{./dist} s3://@{} --dryrun",
+            "tag": "aws/s3",
+            "note": "Preview an upload to S3. Remove --dryrun to run it",
+            "favourite": false
+        },
+        {
+            "command": "aws logs tail @{} --since @{1h} --follow",
+            "tag": "aws/logs",
+            "note": "Follow a CloudWatch log group",
+            "favourite": false
+        },
+        {
+            "command": "terraform plan -out=@{tfplan}",
+            "tag": "terraform",
+            "note": "Preview infrastructure changes and save the plan",
+            "favourite": false
+        },
+        {
+            "command": "gh pr create --base @{main} --fill",
+            "tag": "github/pr",
+            "note": "Open a pull request using the commit messages",
+            "favourite": true
+        },
+        {
+            "command": "gh run watch",
+            "tag": "github/actions",
+            "note": "Watch a GitHub Actions run until it finishes",
+            "favourite": false
+        },
+        {
+            "command": "cargo clippy --workspace --all-targets -- -D warnings",
+            "tag": "rust/lint",
+            "note": "Lint everything and fail on warnings",
+            "favourite": false
+        },
+        {
+            "command": "cargo test @{} -- --nocapture",
+            "tag": "rust/test",
+            "note": "Run matching tests and show their output",
+            "favourite": false
+        },
+        {
+            "command": "npx create-vite@latest @{my-app} --template @{react-ts}",
+            "tag": "node/scaffold",
+            "note": "Start a new Vite project",
+            "favourite": false
+        },
+        {
+            "command": "python3 -m venv @{.venv} && source @{.venv}/bin/activate",
+            "tag": "python/env",
+            "note": "Create and activate a virtual environment",
+            "favourite": false
+        },
+        {
+            "command": "curl -sS -X POST @{http://localhost:3000}/@{} -H \"Content-Type: application/json\" -H \"X-Request-Id: @{uuid}\" -d '{\"active\": @{bool}, \"count\": @{int[1,100]}}'",
+            "tag": "http/curl",
+            "note": "POST random JSON to a local API",
+            "favourite": true
+        },
+        {
+            "command": "ssh -L @{5433}:localhost:@{5432} @{root}@@{}",
+            "tag": "network/ssh",
+            "note": "Tunnel a remote port to your machine",
+            "favourite": false
+        },
+        {
+            "command": "lsof -nP -iTCP:@{3000} -sTCP:LISTEN",
+            "tag": "network/ports",
+            "note": "Find what is listening on a port",
+            "favourite": true
+        },
+        {
+            "command": "rsync -avz --progress --dry-run @{./} @{}:@{/tmp/}",
+            "tag": "files/rsync",
+            "note": "Preview copying files to a server. Remove --dry-run to run it",
+            "favourite": false
+        },
+        {
+            "command": "ffmpeg -i @{} -vf \"fps=@{12},scale=@{640}:-1\" @{out.gif}",
+            "tag": "media/ffmpeg",
+            "note": "Turn a video into a GIF",
+            "favourite": false
+        },
+        {
+            "command": "rg -n --hidden -g '!.git' \"@{TODO}\" @{.}",
+            "tag": "files/search",
+            "note": "Search files with ripgrep, including hidden ones",
+            "favourite": false
+        }
+    ]
+}
