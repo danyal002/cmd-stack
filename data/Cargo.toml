@@ -5,10 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-async-trait = "0.1.80"
-sea-query = { version = "0.30.7", features = ["thread-safe", "backend-sqlite"] }
-sqlx = { version = "0.7", features = ["sqlite", "runtime-tokio-native-tls"] }
-thiserror = "1.0.61"
-serde = "1.0.204"
-dirs = "5.0.1"
-tokio = { version = "1", features = ["full"] }
+sea-query = { version = "1.0.2", features = ["thread-safe", "backend-sqlite"] }
+sqlx = { version = "0.9.1", features = ["sqlite", "runtime-tokio"] }
+thiserror = "2.0.27"
+serde = "1.0.230"
+dirs = "7.0.0"
+tokio = { version = "1.55.1", features = ["full"] }

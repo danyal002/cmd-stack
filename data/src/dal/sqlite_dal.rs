@@ -1,9 +1,9 @@
 use super::sqlite::{SqliteConnectionPool, SqliteDbConnectionError};
 use super::{DeleteCommandError, UpdateCommandError, sqlite};
 use super::{InsertCommandError, SelectAllCommandsError};
-use sea_query::{Expr, Query, SqliteQueryBuilder};
-use sqlx::Row;
+use sea_query::{Expr, ExprTrait, Query, SqliteQueryBuilder};
 use sqlx::sqlite::{SqliteQueryResult, SqliteRow};
+use sqlx::{AssertSqlSafe, Row};
 use std::time::{SystemTime, SystemTimeError, UNIX_EPOCH};
 
 use crate::models::*;
@@ -43,13 +43,21 @@ impl SqliteDal {
     }
 
     /// Executes a query as a prepared statement on the database
-    async fn execute_query(&self, query: &str) -> Result<SqliteQueryResult, sqlx::Error> {
-        sqlx::query(query).execute(&self.sqlite_conn.pool).await
+    ///
+    /// Queries must be built with `sea_query`, which escapes the values in them
+    async fn execute_query(&self, query: String) -> Result<SqliteQueryResult, sqlx::Error> {
+        sqlx::query(AssertSqlSafe(query))
+            .execute(&self.sqlite_conn.pool)
+            .await
     }
 
     /// Reads rows based on the query as a prepared statement from the database
-    async fn read_rows(&self, query: &str) -> Result<Vec<SqliteRow>, sqlx::Error> {
-        sqlx::query(query).fetch_all(&self.sqlite_conn.pool).await
+    ///
+    /// Queries must be built with `sea_query`, which escapes the values in them
+    async fn read_rows(&self, query: String) -> Result<Vec<SqliteRow>, sqlx::Error> {
+        sqlx::query(AssertSqlSafe(query))
+            .fetch_all(&self.sqlite_conn.pool)
+            .await
     }
 
     pub async fn get_all_commands(
@@ -85,7 +93,7 @@ impl SqliteDal {
             .to_string(SqliteQueryBuilder);
 
         let rows = self
-            .read_rows(&query)
+            .read_rows(query)
             .await
             .map_err(SelectAllCommandsError::Query)?;
 
@@ -132,7 +140,7 @@ impl SqliteDal {
             .to_string(SqliteQueryBuilder);
 
         let result = self
-            .execute_query(&query)
+            .execute_query(query)
             .await
             .map_err(InsertCommandError::Query)?;
 
@@ -177,7 +185,7 @@ impl SqliteDal {
 
         let query = builder.to_string(SqliteQueryBuilder);
         let result = self
-            .execute_query(&query)
+            .execute_query(query)
             .await
             .map_err(InsertCommandError::Query)?;
 
@@ -201,7 +209,7 @@ impl SqliteDal {
             .to_string(SqliteQueryBuilder);
 
         let result = self
-            .execute_query(&query)
+            .execute_query(query)
             .await
             .map_err(UpdateCommandError::Query)?;
 
@@ -219,7 +227,7 @@ impl SqliteDal {
             .to_string(SqliteQueryBuilder);
 
         let result = self
-            .execute_query(&query)
+            .execute_query(query)
             .await
             .map_err(DeleteCommandError::Query)?;
 
@@ -250,7 +258,7 @@ impl SqliteDal {
             .to_string(SqliteQueryBuilder);
 
         let result = self
-            .execute_query(&query)
+            .execute_query(query)
             .await
             .map_err(UpdateCommandError::Query)?;
 
