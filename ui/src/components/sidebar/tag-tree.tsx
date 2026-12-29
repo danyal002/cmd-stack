@@ -87,7 +87,7 @@ function TagList({ nodes, ...props }: TagListProps) {
                 }}
                 className={cn(
                   sidebarRowClassName(isActive),
-                  'pr-2.5 pl-8',
+                  'gap-2.5 pr-2.5 pl-8',
                   isActive && 'font-medium',
                 )}
               >

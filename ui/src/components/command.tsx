@@ -6,7 +6,7 @@ import { isInPlace, Place } from '@/lib/place';
 import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { useAllCommands, useCommand, useSearch } from '@/use-command';
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AddDialog } from './add-dialog';
 import { ListFilters, NO_FILTERS } from './list-filters';
 import { SearchForm } from './search-form';
@@ -17,7 +17,6 @@ import {
   ResizablePanelGroup,
 } from './ui/resizable';
 import { ScrollArea } from './ui/scroll-area';
-import { Separator } from './ui/separator';
 import { TooltipProvider } from './ui/tooltip';
 
 interface MainCommandPageProps {
@@ -71,8 +70,8 @@ export function MainCommandPage({
           defaultSize={`${defaultLayout[0]}%`}
           collapsedSize={navCollapsedSize}
           collapsible={true}
-          minSize={165}
-          maxSize="20%"
+          minSize={185}
+          maxSize="25%"
           onResize={({ inPixels }) =>
             setIsCollapsed(Math.floor(inPixels) <= navCollapsedSize)
           }
@@ -95,16 +94,20 @@ export function MainCommandPage({
           minSize={290}
           className="flex h-screen flex-col"
         >
-          <div className="flex h-[52px] shrink-0 items-center gap-2 pr-2 pl-4">
-            <PlaceTitle place={place} />
-            <div className="ml-auto">
+          <div className="space-y-2.5 p-4 pt-3 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="flex-1">
+                <SearchForm />
+              </div>
               <AddDialog tag={place.type === 'tag' ? place.tag : ''} />
             </div>
-          </div>
-          <Separator />
-          <div className="space-y-2.5 p-4 pb-3">
-            <SearchForm />
-            <ListFilters filters={filters} onChange={setFilters} />
+            <ListFilters
+              filters={filters}
+              onChange={setFilters}
+              // The tags are not visible in the collapsed sidebar
+              tag={isCollapsed && place.type === 'tag' ? place.tag : undefined}
+              onClearTag={() => setSelectedPlace({ type: 'all' })}
+            />
           </div>
           <ScrollArea className="flex-1">
             <CommandList
@@ -127,30 +130,5 @@ export function MainCommandPage({
         </ResizablePanel>
       </ResizablePanelGroup>
     </TooltipProvider>
-  );
-}
-
-function PlaceTitle({ place }: { place: Place }) {
-  if (place.type !== 'tag') {
-    return (
-      <h1 className="truncate text-xl font-bold">
-        {place.type === 'all' ? 'All commands' : 'Untagged'}
-      </h1>
-    );
-  }
-
-  const parts = place.tag.split('/');
-  return (
-    <h1 className="truncate text-xl font-bold" title={place.tag}>
-      {parts.map((part, i) => (
-        <Fragment key={i}>
-          {i < parts.length - 1 ? (
-            <span className="font-normal text-muted-foreground">{part} / </span>
-          ) : (
-            part
-          )}
-        </Fragment>
-      ))}
-    </h1>
   );
 }

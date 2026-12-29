@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { LucideIcon, ScrollText, Star } from 'lucide-react';
+import { LucideIcon, ScrollText, Star, X } from 'lucide-react';
 
 export interface Filters {
   scripts: boolean;
@@ -11,9 +11,17 @@ export const NO_FILTERS: Filters = { scripts: false, favourites: false };
 interface ListFiltersProps {
   filters: Filters;
   onChange: (filters: Filters) => void;
+  /** Shown as a filter which can be removed */
+  tag?: string;
+  onClearTag: () => void;
 }
 
-export function ListFilters({ filters, onChange }: ListFiltersProps) {
+export function ListFilters({
+  filters,
+  onChange,
+  tag,
+  onClearTag,
+}: ListFiltersProps) {
   return (
     <div className="flex flex-wrap gap-1.5">
       <FilterButton
@@ -32,6 +40,12 @@ export function ListFilters({ filters, onChange }: ListFiltersProps) {
       >
         Favourites
       </FilterButton>
+      {tag && (
+        <FilterButton icon={X} isActive onClick={onClearTag}>
+          <span className="sr-only">Clear tag</span>
+          <span className="max-w-40 truncate">{tag}</span>
+        </FilterButton>
+      )}
     </div>
   );
 }

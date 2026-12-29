@@ -49,7 +49,7 @@ export function SidebarItem({
 
 export function SidebarCount({ count }: { count: number }) {
   return (
-    <span className="ml-auto pl-2 text-xs font-normal text-muted-foreground tabular-nums">
+    <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">
       {count}
     </span>
   );

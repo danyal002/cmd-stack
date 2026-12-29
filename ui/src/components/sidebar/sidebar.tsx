@@ -32,7 +32,7 @@ export function Sidebar({
     <nav className="flex h-screen flex-col">
       <div className="space-y-0.5 p-2">
         <SidebarItem
-          title="All"
+          title="Your stack"
           icon={CmdStackIcon}
           count={count(ALL)}
           isActive={place.type === 'all'}
