@@ -7,12 +7,15 @@ import { TreeView, TreeDataItem } from './ui/tree-view';
 
 interface TagTreeProps {
   commands: Command[];
+  /** Tags without any of these commands are dimmed */
+  matchingCommands: Command[];
   selectedTagId: string | undefined;
   handleSelectedTagIdChange: (tag: string | undefined) => void;
 }
 
 export function TagTree({
   commands,
+  matchingCommands,
   selectedTagId,
   handleSelectedTagIdChange,
 }: TagTreeProps) {
@@ -47,6 +50,14 @@ export function TagTree({
       });
     });
 
+    // Includes parent tags, ex. `git` and `git/push`
+    const matchingTagIds = new Set(
+      matchingCommands.flatMap(({ tag }) => {
+        const parts = tag ? tag.split('/') : [];
+        return parts.map((_, i) => parts.slice(0, i + 1).join('/'));
+      }),
+    );
+
     const toTreeDataItems = (node: Record<string, TagNode>): TreeDataItem[] => {
       return Object.values(node)
         .map(({ id, name, children, onClick }) => {
@@ -54,6 +65,7 @@ export function TagTree({
             id,
             name,
             onClick,
+            dimmed: !matchingTagIds.has(id),
           };
 
           const childItems = toTreeDataItems(children);
@@ -69,7 +81,10 @@ export function TagTree({
     return toTreeDataItems(root);
   };
 
-  const tagData = useMemo(() => buildTagTree(commands), [commands]);
+  const tagData = useMemo(
+    () => buildTagTree(commands),
+    [commands, matchingCommands],
+  );
   return (
     <TreeView
       className="pl-2"

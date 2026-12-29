@@ -21,6 +21,7 @@ interface TreeDataItem {
   children?: TreeDataItem[];
   actions?: React.ReactNode;
   onClick?: () => void;
+  dimmed?: boolean;
 }
 
 type TreeProps = React.HTMLAttributes<HTMLDivElement> & {
@@ -207,7 +208,9 @@ const TreeNode = ({
             isOpen={value.includes(item.id)}
             default={defaultNodeIcon}
           />
-          <span className="text-xs truncate">{item.name}</span>
+          <span className={cn('text-xs truncate', item.dimmed && 'opacity-40')}>
+            {item.name}
+          </span>
           <TreeActions isSelected={selectedItemId === item.id}>
             {item.actions}
           </TreeActions>
@@ -267,7 +270,11 @@ const TreeLeaf = React.forwardRef<
           isSelected={selectedItemId === item.id}
           default={defaultLeafIcon}
         />
-        <span className="grow text-xs truncate">{item.name}</span>
+        <span
+          className={cn('grow text-xs truncate', item.dimmed && 'opacity-40')}
+        >
+          {item.name}
+        </span>
         <TreeActions isSelected={selectedItemId === item.id}>
           {item.actions}
         </TreeActions>

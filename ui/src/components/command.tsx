@@ -7,7 +7,7 @@ import { Nav } from '@/components/nav';
 import { TagTree } from '@/components/tag-tree';
 import { cn } from '@/lib/utils';
 import { Command } from '@/types/command';
-import { useCommand, useSearch } from '@/use-command';
+import { useAllCommands, useCommand, useSearch } from '@/use-command';
 import { File, ListFilter, Star, Tags } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AddDialog } from './add-dialog';
@@ -43,6 +43,7 @@ export function MainCommandPage({
 
   const [command] = useCommand();
   const [search] = useSearch();
+  const allCommands = useAllCommands();
 
   const handleClickTag = (tagId: string | undefined) => {
     setSelectedTagId(tagId);
@@ -137,7 +138,8 @@ export function MainCommandPage({
           {!isCollapsed && (
             <ScrollArea className="flex-1">
               <TagTree
-                commands={commands}
+                commands={allCommands}
+                matchingCommands={commands}
                 selectedTagId={selectedTagId}
                 handleSelectedTagIdChange={handleClickTag}
               />
