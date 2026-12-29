@@ -9,12 +9,14 @@ import { useSettings } from '@/use-command';
 interface UseCommandBoxProps {
   command: string;
   commandId: string;
+  name?: string;
   onChangeCommand: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
 }
 
 export function UseCommandBox({
   command,
   commandId,
+  name,
   onChangeCommand,
 }: UseCommandBoxProps) {
   const [settings] = useSettings();
@@ -42,6 +44,7 @@ export function UseCommandBox({
   function onExecuteInTerminal() {
     invoke('execute_in_terminal', {
       command,
+      name,
     })
       .then(() => {
         onUseCommand();

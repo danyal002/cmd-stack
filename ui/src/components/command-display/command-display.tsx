@@ -392,6 +392,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
                     <UseCommandBox
                       command={generatedCommand}
                       commandId={command.id}
+                      name={command.name}
                       onChangeCommand={(e) =>
                         setGeneratedCommand(e.target.value)
                       }

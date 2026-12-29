@@ -73,6 +73,21 @@ When this command is viewed in the GUI or selected in the CLI, the non-blank par
 aws rds create-db-instance –db-instance-identifier 230wZGW –allocated-storage 256 –db-instance-class db.t2.micro –port 5439
 ```
 
+### Scripts
+
+A command with more than one line is a script, and supports the same parameters:
+
+```bash
+#!/bin/bash
+set -e
+docker build -t "@{app=}:@{version=latest}" .
+docker push "@{app}:@{version}"
+```
+
+Scripts are run by the program in their first line, such as `#!/usr/bin/env python3`, or by `bash` if they do not have one. They run in their own shell, so using `cd` or `export` in a script does not affect your terminal.
+
+To run a script, CmdStack writes it to a temporary file which only you can access, and deletes it once the script finishes. Values are inserted exactly as you enter them, so use quotes around parameters that could contain spaces.
+
 ## Usage
 
 ### CLI
@@ -112,12 +127,15 @@ Arguments:
   [COMMAND]  The command to add to your stack
 
 Options:
-      --name <NAME>  The name of the command
+      --file <PATH>  Add a script from a file
+      --name <NAME>  The name of the command (default for scripts: the name of the file)
   -n, --note <NOTE>  Notes relating to the command
   -t, --tag <TAG>    The tag for the command
   -f, --favourite    Mark the command as favourite
   -h, --help         Print help
 ```
+
+To save a script, use `cmdstack add --file deploy.sh`. See [Scripts](#scripts).
 
 You can specify the command you wish to save directly in the CLI command along with any desired options:
 

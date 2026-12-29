@@ -1,14 +1,19 @@
 use crate::{
     Cli,
     args::SearchArgs,
+    editor::edit,
     handlers::cli_prompter::{
         CopyTextError, PromptUserForCommandSelectionError, SearchArgsUserInput,
         check_search_args_exist, copy_to_clipboard,
     },
     outputs::spacing,
 };
+use data::models::is_script;
 use inquire::InquireError;
-use logic::command::{SearchCommandArgs, SearchCommandError};
+use logic::{
+    command::{SearchCommandArgs, SearchCommandError},
+    script::{discard_script, prepare_script},
+};
 use std::{os::unix::process::CommandExt, process::Command};
 use thiserror::Error;
 
@@ -16,6 +21,8 @@ use thiserror::Error;
 pub enum HandleSearchError {
     #[error("Failed to get user input: {0}")]
     Inquire(#[from] InquireError),
+    #[error("Failed to edit the script: {0}")]
+    Edit(#[from] std::io::Error),
     #[error("No command found")]
     NoCommandFound,
     #[error("Failed to search for command: {0}")]
@@ -69,25 +76,31 @@ impl Cli {
             self.logic
                 .populate_parameters(&command, blank_param_values, None)?;
 
-        // Prompt the user to edit the generated command
-        // Prompts are limited to a single line, which would break scripts
-        let user_edited_cmd = if user_selection.internal_command.is_script() {
-            text_to_copy
+        // Prompt the user to edit the generated command, and for what to do with it
+        let (user_edited_cmd, action) = if user_selection.internal_command.is_script() {
+            self.prompt_user_for_script_action(text_to_copy)?
         } else {
-            self.prompt_user_for_command_edit(&text_to_copy)?
+            let command = self.prompt_user_for_command_edit(&text_to_copy)?;
+            (command, self.prompt_user_for_action(&["Copy", "Execute"])?)
         };
-
-        // Prompt the user for command action
-        let action = self.prompt_user_for_action()?;
 
         if action == "Execute" {
             let _ = self.logic.update_command_last_used_prop(user_selection.id);
             // Note: using `.exec()` will shutdown our app and execute the command if successful.
+            let error = if is_script(&user_edited_cmd) {
+                let name = user_selection.internal_command.name.as_deref();
+                prepare_script(&user_edited_cmd, name)
+                    .map(|launcher| {
+                        let error = Command::new(&launcher).exec();
+                        discard_script(&launcher);
+                        error
+                    })
+                    .unwrap_or_else(|error| error)
+            } else {
+                Command::new("sh").args(["-c", &user_edited_cmd]).exec()
+            };
             return Err(HandleSearchError::ExecuteCommandInTerminal(
-                Command::new("sh")
-                    .args(["-c", &user_edited_cmd])
-                    .exec()
-                    .to_string(),
+                error.to_string(),
             ));
         } else {
             copy_to_clipboard(user_edited_cmd)?;
@@ -96,5 +109,21 @@ impl Cli {
         Ok(self
             .logic
             .update_command_last_used_prop(user_selection.id)?)
+    }
+
+    /// Displays the script, and allows the user to edit it before choosing an action
+    fn prompt_user_for_script_action(
+        &self,
+        mut script: String,
+    ) -> Result<(String, String), HandleSearchError> {
+        loop {
+            println!("{script}");
+            spacing();
+            let action = self.prompt_user_for_action(&["Copy", "Execute", "Edit first"])?;
+            if action != "Edit first" {
+                return Ok((script, action));
+            }
+            script = edit(&script)?;
+        }
     }
 }

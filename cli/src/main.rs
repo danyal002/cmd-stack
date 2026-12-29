@@ -1,4 +1,5 @@
 mod args;
+mod editor;
 mod handlers;
 pub mod outputs;
 pub mod utils;
@@ -108,6 +109,10 @@ fn main() -> ExitCode {
             Err(e) => {
                 match e {
                     HandleAddError::Inquire(_) => ErrorOutput::UserInput.print(),
+                    HandleAddError::ReadFile(..) => {
+                        ErrorOutput::AddCommand.print();
+                        println!("{e}\n");
+                    }
                     HandleAddError::LogicAdd(AddCommandError::Parameter(ref reason)) => {
                         ErrorOutput::AddCommand.print();
                         println!("{reason}\n");
@@ -124,6 +129,10 @@ fn main() -> ExitCode {
                 match e {
                     HandleUpdateError::NoCommandFound => Output::NoCommandsFound.print(),
                     HandleUpdateError::Inquire(_) => ErrorOutput::UserInput.print(),
+                    HandleUpdateError::Edit(_) => {
+                        ErrorOutput::UpdateCommand.print();
+                        println!("{e}\n");
+                    }
                     HandleUpdateError::SelectCommand(_) => ErrorOutput::UserInput.print(),
                     HandleUpdateError::LogicUpdate(UpdateCommandError::Parameter(ref reason)) => {
                         ErrorOutput::UpdateCommand.print();
@@ -154,6 +163,10 @@ fn main() -> ExitCode {
                 match e {
                     HandleSearchError::NoCommandFound => Output::NoCommandsFound.print(),
                     HandleSearchError::Inquire(_) => ErrorOutput::UserInput.print(),
+                    HandleSearchError::Edit(_) | HandleSearchError::ExecuteCommandInTerminal(_) => {
+                        ErrorOutput::SearchCommand.print();
+                        println!("{e}\n");
+                    }
                     HandleSearchError::SelectCommand(_) => ErrorOutput::UserInput.print(),
                     _ => ErrorOutput::SearchCommand.print(),
                 };

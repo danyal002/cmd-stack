@@ -78,11 +78,11 @@ impl Cli {
         .prompt()
     }
 
-    /// Prompt user to select an action: Copy or Execute
-    pub fn prompt_user_for_action(&self) -> Result<String, InquireError> {
+    /// Prompt user to select an action
+    pub fn prompt_user_for_action(&self, actions: &[&str]) -> Result<String, InquireError> {
         Ok(Select::new(
             &format_output("<bold>Select Action:</bold>"),
-            vec!["Copy", "Execute"],
+            actions.to_vec(),
         )
         .prompt()?
         .to_owned())

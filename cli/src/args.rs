@@ -1,5 +1,6 @@
 use crate::handlers::config::ConfigArgs;
 use clap::{Args, Parser, Subcommand};
+use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
 #[clap(version, about)]
@@ -39,7 +40,11 @@ pub struct AddArgs {
     /// The command to add to your stack
     pub command: Option<String>,
 
-    /// The name of the command
+    /// Add a script from a file
+    #[clap(long = "file", value_name = "PATH", conflicts_with = "command")]
+    pub file: Option<PathBuf>,
+
+    /// The name of the command (default for scripts: the name of the file)
     #[clap(long = "name")]
     pub name: Option<String>,
 

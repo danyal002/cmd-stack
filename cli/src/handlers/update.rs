@@ -1,6 +1,7 @@
 use crate::{
     Cli,
     args::SearchArgs,
+    editor::edit,
     handlers::{
         CommandInputValidator,
         cli_prompter::{
@@ -11,7 +12,7 @@ use crate::{
     utils::none_if_empty,
 };
 use data::models::InternalCommand;
-use inquire::{InquireError, Select, Text};
+use inquire::{Confirm, InquireError, Select, Text};
 use logic::command::{SearchCommandArgs, SearchCommandError};
 use thiserror::Error;
 
@@ -19,6 +20,8 @@ use thiserror::Error;
 pub enum HandleUpdateError {
     #[error("Failed to get user input: {0}")]
     Inquire(#[from] InquireError),
+    #[error("Failed to edit the script: {0}")]
+    Edit(#[from] std::io::Error),
     #[error("No command found")]
     NoCommandFound,
     #[error("Failed to search for command: {0}")]
@@ -40,9 +43,8 @@ pub enum HandleUpdateError {
 pub fn prompt_user_for_command(
     cur_command: InternalCommand,
 ) -> Result<InternalCommand, InquireError> {
-    // Prompts are limited to a single line, which would break scripts
+    // Scripts are edited separately, since prompts are limited to a single line
     let command = if cur_command.is_script() {
-        println!("Scripts cannot be edited here yet. Use the GUI to edit the script.");
         cur_command.command
     } else {
         Text::new(&format_output("<bold>Command</bold>:"))
@@ -103,14 +105,34 @@ impl Cli {
             return Err(HandleUpdateError::NoCommandFound);
         }
 
-        let user_selection = self.prompt_user_for_command_selection(search_results)?;
+        let mut user_selection = self.prompt_user_for_command_selection(search_results)?;
 
         // Get the new command properties from the user
         Output::UpdateCommandSectionTitle.print();
+        if user_selection.internal_command.is_script() {
+            let script = self.edit_script(&user_selection.internal_command.command)?;
+            user_selection.internal_command.command = script;
+        }
         let new_internal_command = prompt_user_for_command(user_selection.internal_command)?;
 
         Ok(self
             .logic
             .update_command(user_selection.id, new_internal_command)?)
+    }
+
+    /// Opens the script in the user's editor, until it has valid parameters
+    fn edit_script(&self, script: &str) -> Result<String, HandleUpdateError> {
+        let mut script = edit(script)?;
+        while let Err(reason) = self.logic.parse_parameters(&script) {
+            println!("The script has an invalid parameter: {reason}");
+            if !Confirm::new("Edit the script again?")
+                .with_default(true)
+                .prompt()?
+            {
+                return Err(HandleUpdateError::LogicUpdate(reason.into()));
+            }
+            script = edit(&script)?;
+        }
+        Ok(script)
     }
 }

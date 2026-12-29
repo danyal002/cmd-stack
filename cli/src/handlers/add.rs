@@ -8,12 +8,15 @@ use crate::{
 use data::models::InternalCommand;
 use inquire::error::InquireError;
 use inquire::{Select, Text};
+use std::fs;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum HandleAddError {
     #[error("Failed to get user input: {0}")]
     Inquire(#[from] InquireError),
+    #[error("Could not read {0}: {1}")]
+    ReadFile(String, std::io::Error),
     #[error("Missing field: {0}")]
     MissingField(String),
     #[error("Failed to initialize logic: {0}")]
@@ -22,7 +25,15 @@ pub enum HandleAddError {
 
 impl Cli {
     /// CLI handler for the add command
-    pub fn handle_add_command(&self, args: AddArgs) -> Result<(), HandleAddError> {
+    pub fn handle_add_command(&self, mut args: AddArgs) -> Result<(), HandleAddError> {
+        if let Some(path) = &args.file {
+            let script = fs::read_to_string(path)
+                .map_err(|e| HandleAddError::ReadFile(path.display().to_string(), e))?;
+            args.command = Some(script.replace("\r\n", "\n").trim_end().to_string());
+            args.name = args
+                .name
+                .or_else(|| Some(path.file_stem()?.to_string_lossy().into_owned()));
+        }
         let add_args_exist = args.command.is_some();
 
         let user_input = if !add_args_exist {
