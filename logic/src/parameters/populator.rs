@@ -61,7 +61,8 @@ impl Logic {
             generated_parameters.push(generated_value);
         }
 
-        Ok((command.fill(&generated_parameters)?, generated_parameters))
+        let filled = command.fill(&generated_parameters)?;
+        Ok((filled.command, generated_parameters))
     }
 }
 

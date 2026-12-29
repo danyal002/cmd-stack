@@ -5,7 +5,7 @@ use thiserror::Error;
 use crate::parameters::{
     ParameterError,
     named::Definitions,
-    parser::SerializableParameter,
+    parser::{FilledCommand, SerializableParameter},
     tokenizer::{Token, tokenize},
 };
 use crate::{Logic, search::search};
@@ -173,7 +173,7 @@ impl Logic {
         &self,
         command: String,
         param_values: Vec<String>,
-    ) -> Result<String, ParameterError> {
+    ) -> Result<FilledCommand, ParameterError> {
         self.parse_parameters(&command)?.fill(&param_values)
     }
 
@@ -614,7 +614,7 @@ mod tests {
             vec!["a".to_string(), "b".to_string()],
         );
         assert!(ret.is_ok());
-        assert_eq!("echo a b", ret.unwrap());
+        assert_eq!("echo a b", ret.unwrap().command);
     }
 
     #[test]
@@ -649,7 +649,7 @@ mod tests {
         assert_eq!(generated, "git diff HEAD@{1} main");
         assert_eq!(params, vec!["main"]);
         let replaced = logic.replace_parameters(command.clone(), vec!["dev".to_string()]);
-        assert_eq!(replaced.unwrap(), "git diff HEAD@{1} dev");
+        assert_eq!(replaced.unwrap().command, "git diff HEAD@{1} dev");
         let (other_strs, params) = logic.index_parameters_for_display(&command);
         assert_eq!(other_strs, vec!["git diff `HEAD@{1}` ", ""]);
         assert_eq!(params, vec!["@{1: main}"]);
@@ -673,7 +673,7 @@ mod tests {
         assert_eq!(params, vec!["web", "latest", "x"]);
 
         let replaced = logic.replace_parameters(command.to_string(), strings(&["a", "b", "c"]));
-        assert_eq!(replaced.unwrap(), "a:b c a b b");
+        assert_eq!(replaced.unwrap().command, "a:b c a b b");
 
         // Random values are also reused
         let (generated, params) = generate("@{id=uuid} @{id} @{uuid}", &[]).unwrap();
@@ -721,5 +721,28 @@ mod tests {
             normalize_name(&mut command);
             assert_eq!(command.name.as_deref(), expected);
         }
+    }
+
+    #[test]
+    fn test_positions_of_filled_values() {
+        let logic = Logic::try_default().unwrap();
+        let values = vec!["é🚀".to_string(), "".to_string()];
+        let filled = logic.replace_parameters("🚀 @{a=1} @{} @{a}!".to_string(), values);
+        let filled = filled.unwrap();
+        assert_eq!(filled.command, "🚀 é🚀  é🚀!");
+
+        let utf16: Vec<u16> = filled.command.encode_utf16().collect();
+        let values: Vec<_> = filled
+            .values
+            .iter()
+            .map(|v| {
+                (
+                    String::from_utf16(&utf16[v.from..v.to]).unwrap(),
+                    v.parameter,
+                )
+            })
+            .collect();
+        let expected = [("é🚀", 0), ("", 1), ("é🚀", 0)];
+        assert_eq!(values, expected.map(|(text, i)| (text.to_string(), i)));
     }
 }

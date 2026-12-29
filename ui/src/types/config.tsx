@@ -15,6 +15,12 @@ export enum DefaultTerminal {
   Terminal = 'Terminal',
 }
 
+export const TERMINAL_NAMES: Record<DefaultTerminal, string> = {
+  [DefaultTerminal.Iterm]: 'iTerm',
+  [DefaultTerminal.Ghostty]: 'Ghostty',
+  [DefaultTerminal.Terminal]: 'Terminal',
+};
+
 export type SettingsConfig = {
   cli_print_style: CliPrintStyle;
   cli_display_limit: number;

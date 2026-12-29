@@ -84,7 +84,7 @@ docker build -t "@{app=}:@{version=latest}" .
 docker push "@{app}:@{version}"
 ```
 
-Scripts are run by the program in their first line, such as `#!/usr/bin/env python3`, or by `bash` if they do not have one. They run in their own shell, so using `cd` or `export` in a script does not affect your terminal.
+Scripts are run by the program in their first line, such as `#!/usr/bin/env python3`, or by `bash` if they do not have one. They run in their own shell, so using `cd` or `export` in a script does not affect your terminal. To keep these changes, choose **Run in current shell** from the menu next to the Run button in the GUI.
 
 To run a script, CmdStack writes it to a temporary file which only you can access, and deletes it once the script finishes. Values are inserted exactly as you enter them, so use quotes around parameters that could contain spaces.
 

@@ -5,10 +5,10 @@ import { CommandDisplay } from '@/components/command-display/command-display';
 import { CommandList } from '@/components/command-list';
 import { Nav } from '@/components/nav';
 import { TagTree } from '@/components/tag-tree';
-import { cn } from '@/lib/utils';
+import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { useAllCommands, useCommand, useSearch } from '@/use-command';
-import { File, ListFilter, Star, Tags, X } from 'lucide-react';
+import { File, ListFilter, ScrollText, Star, Tags, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AddDialog } from './add-dialog';
 import { SearchForm } from './search-form';
@@ -22,6 +22,20 @@ import {
 import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
 import { TooltipProvider } from './ui/tooltip';
+
+const FILTERS = {
+  all: { title: 'All', icon: File, matches: () => true },
+  scripts: {
+    title: 'Scripts',
+    icon: ScrollText,
+    matches: (command: Command) => isScript(command.command),
+  },
+  favourites: {
+    title: 'Favourites',
+    icon: Star,
+    matches: (command: Command) => command.favourite,
+  },
+};
 
 interface MainCommandPageProps {
   commands: Command[];
@@ -37,7 +51,7 @@ export function MainCommandPage({
   defaultCollapsed = false,
   navCollapsedSize,
 }: MainCommandPageProps) {
-  const [favouriteFilter, setFavouriteFilter] = useState(false);
+  const [filter, setFilter] = useState<keyof typeof FILTERS>('all');
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [selectedTagId, setSelectedTagId] = useState<string | undefined>();
 
@@ -104,28 +118,15 @@ export function MainCommandPage({
           <Separator />
           <Nav
             isCollapsed={isCollapsed}
-            links={[
-              {
-                title: 'Commands',
-                label: tagFilteredCommands.length.toString(),
-                icon: File,
-                variant: !favouriteFilter ? 'default' : 'ghost',
-                onClick() {
-                  setFavouriteFilter(false);
-                },
-              },
-              {
-                title: 'Favourites',
-                label: tagFilteredCommands
-                  .filter((item) => item.favourite)
-                  .length.toString(),
-                icon: Star,
-                variant: favouriteFilter ? 'default' : 'ghost',
-                onClick() {
-                  setFavouriteFilter(true);
-                },
-              },
-            ]}
+            links={Object.entries(FILTERS).map(
+              ([id, { title, icon, matches }]) => ({
+                title,
+                icon,
+                label: tagFilteredCommands.filter(matches).length.toString(),
+                variant: filter === id ? 'default' : 'ghost',
+                onClick: () => setFilter(id as keyof typeof FILTERS),
+              }),
+            )}
           />
           <Separator />
           <div onClick={handleDeselectTag}>
@@ -188,11 +189,7 @@ export function MainCommandPage({
           )}
           <ScrollArea className="flex-1">
             <CommandList
-              items={
-                favouriteFilter
-                  ? tagFilteredCommands.filter((item) => item.favourite)
-                  : tagFilteredCommands
-              }
+              items={tagFilteredCommands.filter(FILTERS[filter].matches)}
             />
           </ScrollArea>
         </ResizablePanel>

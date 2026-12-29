@@ -93,6 +93,11 @@ function names(usages: ParameterUsage[]): string[] {
   return [...new Set(usages.flatMap((usage) => usage.parameter?.name ?? []))];
 }
 
+/** The class for the colour of a named parameter, given its position in the names */
+export function nameColour(index: number): string {
+  return `cm-parameter-${index % NAME_COLOURS}`;
+}
+
 const highlighter = EditorView.decorations.compute(
   [usagesField, 'selection'],
   (state) => {
@@ -108,7 +113,7 @@ const highlighter = EditorView.decorations.compute(
         const classes = ['cm-parameter'];
         const name = parameter?.name;
         if (name) {
-          classes.push(`cm-parameter-${allNames.indexOf(name) % NAME_COLOURS}`);
+          classes.push(nameColour(allNames.indexOf(name)));
           if (is_definition) classes.push('cm-parameter-definition');
           if (name === activeName) classes.push('cm-parameter-active');
         }
@@ -221,11 +226,15 @@ function completeParameters(context: CompletionContext) {
   };
 }
 
-/** Highlights, checks and completes the parameters in the text */
-export const parameters: Extension = [
+export const parameterHighlighting: Extension = [
   usagesField,
   analyzer,
   highlighter,
   nameTooltip,
+];
+
+/** Highlights, checks and completes the parameters in the text */
+export const parameters: Extension = [
+  parameterHighlighting,
   autocompletion({ override: [completeParameters], icons: false }),
 ];

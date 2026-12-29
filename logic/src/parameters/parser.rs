@@ -1,4 +1,3 @@
-use itertools::interleave;
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
@@ -55,7 +54,7 @@ pub struct ParsedCommand {
 
 impl ParsedCommand {
     /// Builds the command using a value for each of the `parameters`
-    pub fn fill(&self, values: &[String]) -> Result<String, ParameterError> {
+    pub fn fill(&self, values: &[String]) -> Result<FilledCommand, ParameterError> {
         if self.parameters.len() != values.len() {
             return Err(ParameterError::MissingParamValues(
                 values.len().to_string(),
@@ -63,9 +62,44 @@ impl ParsedCommand {
             ));
         }
 
-        let values = self.gaps.iter().map(|i| values[*i].as_str());
-        Ok(interleave(self.text.iter().map(String::as_str), values).collect())
+        let mut filled = FilledCommand {
+            command: String::new(),
+            values: Vec::new(),
+        };
+        let mut position = 0;
+        for (i, text) in self.text.iter().enumerate() {
+            filled.command.push_str(text);
+            position += text.encode_utf16().count();
+
+            if let Some(&parameter) = self.gaps.get(i) {
+                let from = position;
+                filled.command.push_str(&values[parameter]);
+                position += values[parameter].encode_utf16().count();
+                filled.values.push(FilledValue {
+                    from,
+                    to: position,
+                    parameter,
+                });
+            }
+        }
+        Ok(filled)
     }
+}
+
+/// A command where the parameters have been replaced by values
+#[derive(Serialize, Debug, PartialEq)]
+pub struct FilledCommand {
+    pub command: String,
+    pub values: Vec<FilledValue>,
+}
+
+/// The position of a value in a command, in UTF-16 code units since these are used by JavaScript
+#[derive(Serialize, Debug, PartialEq)]
+pub struct FilledValue {
+    pub from: usize,
+    pub to: usize,
+    /// The index of the parameter that the value is for
+    pub parameter: usize,
 }
 
 impl GenerateRandomValues for SerializableParameter {

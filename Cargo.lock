@@ -2429,7 +2429,6 @@ version = "1.1.0"
 dependencies = [
  "data",
  "dirs",
- "itertools",
  "rand 0.10.5",
  "regex",
  "serde",

@@ -1,4 +1,4 @@
-use std::sync::RwLock;
+use std::{path::PathBuf, sync::RwLock};
 
 use data::models::{Command, InternalCommand, is_script};
 use itertools::interleave;
@@ -9,8 +9,12 @@ use logic::{
         SearchCommandError, UpdateCommandError,
     },
     config::{Config, ConfigReadError, ConfigWriteError, UiDefaultTerminal},
-    parameters::{ParameterError, analysis::ParameterUsage, parser::Parameter},
-    script::{discard_script, prepare_script, quote},
+    parameters::{
+        ParameterError,
+        analysis::ParameterUsage,
+        parser::{FilledCommand, Parameter},
+    },
+    script::{discard_script, prepare_script, prepare_sourced_script, quote},
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -159,7 +163,7 @@ fn replace_parameters(
     command: String,
     param_values: Vec<String>,
     state: State<Ui>,
-) -> Result<String, UiError> {
+) -> Result<FilledCommand, UiError> {
     if let Ok(logic) = state.logic.write() {
         return Ok(logic.replace_parameters(command, param_values)?);
     }
@@ -272,11 +276,20 @@ fn terminal_script_args(terminal: &UiDefaultTerminal, command: &str) -> Vec<Stri
         .collect()
 }
 
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub enum Shell {
+    /// Scripts run in their own shell, so they cannot affect the user's
+    New,
+    /// Allows scripts to change the directory and variables of the user's shell
+    Current,
+}
+
 // Runs off the main thread as we wait for the AppleScript to finish
 #[tauri::command(async)]
 fn execute_in_terminal(
     command: String,
     name: Option<String>,
+    shell: Shell,
     state: State<Ui>,
 ) -> Result<(), UiError> {
     let terminal = match state.logic.read() {
@@ -288,9 +301,29 @@ fn execute_in_terminal(
         return type_in_terminal(&terminal, &command);
     }
 
-    let launcher = prepare_script(&command, name.as_deref())
+    let (path, command) = script_command(&command, name.as_deref(), shell)
         .map_err(|e| UiError::ExecuteCommand(e.to_string()))?;
-    type_in_terminal(&terminal, &quote(&launcher)).inspect_err(|_| discard_script(&launcher))
+    type_in_terminal(&terminal, &command).inspect_err(|_| discard_script(&path))
+}
+
+/// Writes the script to a file, and returns its path and the command to run it
+fn script_command(
+    script: &str,
+    name: Option<&str>,
+    shell: Shell,
+) -> std::io::Result<(PathBuf, String)> {
+    Ok(match shell {
+        Shell::New => {
+            let path = prepare_script(script, name)?;
+            let command = quote(&path);
+            (path, command)
+        }
+        Shell::Current => {
+            let path = prepare_sourced_script(script, name)?;
+            let command = format!("source {}", quote(&path));
+            (path, command)
+        }
+    })
 }
 
 fn type_in_terminal(terminal: &UiDefaultTerminal, command: &str) -> Result<(), UiError> {

@@ -229,6 +229,12 @@ layer(base);
     font-style: normal;
   }
 }
+.cm-empty-value {
+  --colour: var(--parameter);
+  @apply rounded-sm border border-dashed px-1 italic;
+  border-color: hsl(var(--colour) / 0.6);
+  color: hsl(var(--colour));
+}
 .cm-parameter-0 {
   --colour: var(--parameter-0);
 }

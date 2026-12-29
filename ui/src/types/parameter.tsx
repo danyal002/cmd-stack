@@ -37,3 +37,16 @@ export type ParameterUsage = {
   parameter: Parameter | null;
   problem: { severity: 'error' | 'warning'; message: string } | null;
 };
+
+export type FilledValue = {
+  from: number;
+  to: number;
+  /** The index of the parameter that the value is for */
+  parameter: number;
+};
+
+/** A command where the parameters have been replaced by values */
+export type FilledCommand = {
+  command: string;
+  values: FilledValue[];
+};
