@@ -691,7 +691,7 @@ mod tests {
         for (invalid, error) in [
             ("@{a=1} @{a=2}", "`a` is defined more than once"),
             ("@{int=5}", "`int` is a parameter type"),
-            ("@{a=int[5,1]}", "Invalid Parameter"),
+            ("@{a=int[5,1]}", "The minimum (5) is larger"),
         ] {
             let message = generate(invalid, &[]).unwrap_err().to_string();
             assert!(message.starts_with(error), "{invalid}: {message}");

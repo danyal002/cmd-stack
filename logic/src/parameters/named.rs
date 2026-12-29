@@ -16,15 +16,32 @@ impl<'a> Definitions<'a> {
     }
 
     pub(crate) fn validate(&self, tokens: &[Token<'a>]) -> Result<(), ParameterError> {
-        for (name, value) in all_definitions(tokens) {
-            if RESERVED_NAMES.contains(&name) {
-                return Err(ParameterError::ReservedName(name.to_string()));
-            }
-            if self.0[name] != value {
-                return Err(ParameterError::ConflictingDefinitions(name.to_string()));
-            }
+        tokens.iter().try_for_each(|token| match token {
+            Token::Parameter(s) => self.check(s),
+            _ => Ok(()),
+        })
+    }
+
+    /// Checks that the parameter can be defined, if it is a definition
+    pub(crate) fn check(&self, parameter: &str) -> Result<(), ParameterError> {
+        let Some((name, value)) = split_definition(parameter) else {
+            return Ok(());
+        };
+        if RESERVED_NAMES.contains(&name) {
+            return Err(ParameterError::ReservedName(name.to_string()));
+        }
+        if self.0.get(name).is_some_and(|v| *v != value) {
+            return Err(ParameterError::ConflictingDefinitions(name.to_string()));
         }
         Ok(())
+    }
+
+    pub(crate) fn is_definition(parameter: &str) -> bool {
+        split_definition(parameter).is_some()
+    }
+
+    pub(crate) fn names(&self) -> impl Iterator<Item = &'a str> {
+        self.0.keys().copied()
     }
 
     /// Splits a parameter into its name, if it has one, and the parameter without a name.

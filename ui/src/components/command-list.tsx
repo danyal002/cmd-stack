@@ -1,7 +1,7 @@
 import { cn, summarizeCommand } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { invoke } from '@tauri-apps/api/core';
-import { useCommand, useCommands } from '@/use-command';
+import { useCommand, useCommands, useSelectCommand } from '@/use-command';
 import { Command } from '@/types/command';
 import { Star } from 'lucide-react';
 
@@ -10,7 +10,8 @@ interface CommandListProps {
 }
 
 export function CommandList({ items }: CommandListProps) {
-  const [command, setCommand] = useCommand();
+  const [command] = useCommand();
+  const selectCommand = useSelectCommand();
   const [, refreshCommands] = useCommands();
 
   if (items.length === 0) {
@@ -30,12 +31,7 @@ export function CommandList({ items }: CommandListProps) {
             'group flex flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-all hover:bg-accent',
             command.selected === item.id && 'bg-muted',
           )}
-          onClick={() =>
-            setCommand({
-              ...command,
-              selected: item.id,
-            })
-          }
+          onClick={() => selectCommand(item.id)}
         >
           <div className="flex w-full flex-col gap-1">
             <div className="flex items-center">

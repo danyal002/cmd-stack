@@ -3,6 +3,7 @@ use thiserror::Error;
 
 use crate::config::Config;
 
+pub mod analysis;
 pub mod blank;
 pub mod boolean;
 pub mod default;
@@ -26,7 +27,7 @@ pub trait GenerateRandomValues {
 pub enum ParameterError {
     #[error("Failed to parse into {0} type from string value {1}")]
     TypeParsing(String, String),
-    #[error("Invalid Parameter")]
+    #[error("This is not a valid parameter")]
     InvalidParameter,
     #[error("`{0}` is a parameter type and cannot be used as a name")]
     ReservedName(String),
@@ -34,7 +35,7 @@ pub enum ParameterError {
     ConflictingDefinitions(String),
     #[error("Invalid regex pattern: {0} Error: {1}")]
     InvalidRegex(String, String),
-    #[error("Invalid (min,max): ({0},{1}) provided")]
+    #[error("The minimum ({0}) is larger than the maximum ({1})")]
     InvalidMinMax(String, String),
     #[error("Failed to fill in blank parameters: {0} value(s) provided, needed {1} value(s)")]
     MissingBlankParamValues(String, String),
