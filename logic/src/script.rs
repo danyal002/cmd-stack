@@ -16,7 +16,7 @@ use tempfile::TempDir;
 const DIR_PREFIX: &str = "cmdstack-script-";
 // These start with a dot so that they are never the same as the name of the script
 const SCRIPT_DIR: &str = ".script";
-const PID_FILE: &str = ".pid";
+pub(crate) const PID_FILE: &str = ".pid";
 
 const LEFTOVER_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -84,7 +84,7 @@ pub fn prepare_sourced_script(script: &str, name: Option<&str>) -> io::Result<Pa
     Ok(path)
 }
 
-fn create_dir() -> io::Result<TempDir> {
+pub(crate) fn create_dir() -> io::Result<TempDir> {
     remove_leftovers(&std::env::temp_dir(), LEFTOVER_AGE);
 
     // The script may contain sensitive values, so only the current user can access the directory

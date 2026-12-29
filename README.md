@@ -88,6 +88,8 @@ Scripts are run by the program in their first line, such as `#!/usr/bin/env pyth
 
 To add a script from a file in the GUI, drop the file on the window, or choose **Add from file** when adding a command. To save a script as a file, choose **Save to file** from its **⋯** menu. The parameters are filled in, and the file can be run directly.
 
+To edit a command in your favourite editor, use the **Open in** button above it in the GUI. Each time you save the file there, the changes appear in CmdStack, where you can save or cancel them. The file is deleted when you quit CmdStack. You can change the editor in the settings. The CLI uses `$VISUAL` or `$EDITOR` instead.
+
 To run a script, CmdStack writes it to a temporary file which only you can access, and deletes it once the script finishes. Shell and Python scripts can be formatted using the Format button in the GUI. To format them automatically, use the settings in the GUI or `cmdstack config format-on-save true` and `cmdstack config format-on-cli-add true`. Parameters are never changed, and a script is left as it is if the result would not be valid.
 
 Values are inserted exactly as you enter them, so use quotes around parameters that could contain spaces.

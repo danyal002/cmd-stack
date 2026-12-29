@@ -15,6 +15,7 @@ import {
 } from '../ui/dialog';
 import { Label } from '../ui/label';
 import { SettingCheckbox } from './setting-checkbox';
+import { EditorToggle } from './editor-toggle';
 import { TerminalToggle } from './terminal-toggle';
 
 interface SettingsDialogProps {
@@ -48,6 +49,12 @@ export function SettingsDialog({ isCollapsed }: SettingsDialogProps) {
                 <Label>Default Terminal</Label>
                 <div className="ml-auto">
                   <TerminalToggle />
+                </div>
+              </div>
+              <div className="flex items-center">
+                <Label>Favourite Editor</Label>
+                <div className="ml-auto">
+                  <EditorToggle />
                 </div>
               </div>
               <div className="flex items-center justify-between">

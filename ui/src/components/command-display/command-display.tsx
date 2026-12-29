@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { clearError, showError, showNotice } from '@/lib/notifications';
+import { editorName, useExternalEditor } from '@/lib/editors';
 import { formatBeforeSave } from '@/lib/format';
 import { useShortcut } from '@/lib/shortcuts';
 import { cn, isScript, summarizeCommand } from '@/lib/utils';
@@ -144,6 +145,24 @@ function SelectedCommand({ command }: { command: Command }) {
     saves.queue = result;
     return result;
   }
+
+  const editor = settings.default_editor ?? 'your editor';
+  const openInEditor = useExternalEditor({
+    command: saved,
+    draft,
+    onChange(text, previousText) {
+      if (text === draft) return;
+      setDraft(text);
+      // The user may have also made changes here since then
+      if (draft !== previousText && hasUnsavedChanges) {
+        showNotice(
+          'Your changes here were replaced',
+          `You saved the file in ${editorName(editor)}.`,
+          { label: 'Undo', onClick: () => setDraft(draft) },
+        );
+      }
+    },
+  });
 
   async function onSaveDraft({ keepEditing = false } = {}) {
     if (!hasUnsavedChanges || !draft.trim()) return;
@@ -295,6 +314,8 @@ function SelectedCommand({ command }: { command: Command }) {
             onClickParameter={onClickParameter}
             isExpanded={isExpanded}
             onToggleExpanded={() => setIsExpanded(!isExpanded)}
+            editorName={editorName(editor)}
+            onOpenInEditor={() => openInEditor(editor)}
           />
           {parameters.length > 0 && (
             <div

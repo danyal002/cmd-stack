@@ -1,4 +1,9 @@
-use std::{path::PathBuf, sync::RwLock};
+use std::{
+    collections::{HashMap, hash_map::Entry},
+    io,
+    path::PathBuf,
+    sync::{Mutex, RwLock},
+};
 
 use data::models::{Command, InternalCommand, is_script};
 use logic::{
@@ -8,6 +13,7 @@ use logic::{
         SearchCommandError, UpdateCommandError,
     },
     config::{Config, ConfigReadError, ConfigWriteError, UiDefaultTerminal},
+    external_editor::{self, EditSession, EditorApp, installed_editors},
     format::FormatError,
     parameters::{
         ParameterError,
@@ -20,12 +26,14 @@ use logic::{
     },
 };
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{Manager, RunEvent, State};
 use tauri_plugin_dialog::DialogExt;
 use thiserror::Error;
 
 pub struct Ui {
     logic: RwLock<Logic>,
+    /// The scripts which are open in another editor, by the ID of the command
+    edit_sessions: Mutex<HashMap<i64, EditSession>>,
 }
 
 #[derive(Error, Debug)]
@@ -56,6 +64,10 @@ pub enum UiError {
     ExecuteCommand(String),
     #[error("{0}")]
     SaveScript(String),
+    #[error("Choose an editor in the settings first")]
+    NoEditor,
+    #[error("{0}")]
+    Editor(io::Error),
 }
 
 // we must manually implement serde::Serialize (https://github.com/tauri-apps/tauri/discussions/8805)
@@ -229,7 +241,7 @@ fn search_commands(search: String, state: State<Ui>) -> Result<Vec<DisplayComman
 fn read_config(state: State<Ui>) -> Result<Config, UiError> {
     if let Ok(mut logic) = state.logic.write() {
         logic.config = Config::read()?;
-        return Ok(logic.config);
+        return Ok(logic.config.clone());
     }
     Err(UiError::Race)
 }
@@ -398,6 +410,58 @@ async fn save_script(
 }
 
 #[tauri::command]
+fn list_editors() -> Vec<EditorApp> {
+    installed_editors()
+}
+
+/// Asks the user for any other app, and returns it unless they cancel
+#[tauri::command]
+async fn choose_other_editor(window: tauri::Window) -> Option<EditorApp> {
+    let path = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_directory("/Applications")
+        .add_filter("Apps", &["app"])
+        .blocking_pick_file()?;
+    Some(EditorApp::from_path(path.into_path().ok()?))
+}
+
+/// Opens the text of a command in the user's editor. Returns the text as it will be read later
+#[tauri::command]
+async fn open_in_editor(
+    command_id: i64,
+    text: String,
+    name: Option<String>,
+    state: State<'_, Ui>,
+) -> Result<String, UiError> {
+    let editor = Config::read()?.default_editor.ok_or(UiError::NoEditor)?;
+    let mut sessions = state.edit_sessions.lock().map_err(|_| UiError::Race)?;
+    let session = match sessions.entry(command_id) {
+        Entry::Occupied(entry) => {
+            let session = entry.into_mut();
+            session.update(&text).map_err(UiError::Editor)?;
+            session
+        }
+        Entry::Vacant(entry) => {
+            entry.insert(EditSession::new(&text, name.as_deref()).map_err(UiError::Editor)?)
+        }
+    };
+    session.open(&editor).map_err(UiError::Editor)?;
+    Ok(external_editor::normalize(&text))
+}
+
+/// Returns the text of a command that is open in the user's editor
+#[tauri::command]
+fn read_editor_changes(command_id: i64, state: State<Ui>) -> Result<Option<String>, UiError> {
+    let sessions = state.edit_sessions.lock().map_err(|_| UiError::Race)?;
+    let Some(session) = sessions.get(&command_id) else {
+        return Ok(None);
+    };
+    session.read().map_err(UiError::Editor)
+}
+
+#[tauri::command]
 fn update_command_last_used(command_id: i64, state: State<Ui>) -> Result<(), UiError> {
     if let Ok(logic) = state.logic.write() {
         return Ok(logic.update_command_last_used_prop(command_id)?);
@@ -415,6 +479,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Ui {
             logic: logic.into(),
+            edit_sessions: Mutex::default(),
         })
         .invoke_handler(tauri::generate_handler![
             list_commands,
@@ -433,10 +498,22 @@ pub fn run() {
             update_command_last_used,
             execute_in_terminal,
             format_script,
-            save_script
+            save_script,
+            list_editors,
+            choose_other_editor,
+            open_in_editor,
+            read_editor_changes
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event
+                && let Ok(mut sessions) = app.state::<Ui>().edit_sessions.lock()
+            {
+                // Values are not dropped when the app exits, which would leave the files behind
+                sessions.clear();
+            }
+        });
 }
 
 #[cfg(test)]
