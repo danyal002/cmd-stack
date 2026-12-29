@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import { useRef, useState } from 'react';
+import { TextField } from './text-field';
 
 interface EditableTextProps {
   value: string;
@@ -9,6 +10,8 @@ interface EditableTextProps {
   placeholder: string;
   /** Allows line breaks to be added using shift + enter */
   isMultiline?: boolean;
+  /** Suggested while typing */
+  options?: string[];
   /** Applied to both the text and the input, so that nothing moves when editing */
   className?: string;
   children: React.ReactNode;
@@ -21,6 +24,7 @@ export function EditableText({
   label,
   placeholder,
   isMultiline = false,
+  options,
   className,
   children,
 }: EditableTextProps) {
@@ -43,11 +47,6 @@ export function EditableText({
     setDraft(null);
   }
 
-  const boxClassName = cn(
-    'block w-full rounded-sm px-1.5 py-0.5 text-left break-words whitespace-pre-wrap',
-    className,
-  );
-
   if (draft === null) {
     return (
       <button
@@ -55,8 +54,8 @@ export function EditableText({
         title={`Edit ${label.toLowerCase()}`}
         onClick={edit}
         className={cn(
-          boxClassName,
-          'cursor-text hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring',
+          'block w-full cursor-text rounded-sm px-1.5 py-0.5 text-left break-words whitespace-pre-wrap hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden',
+          className,
         )}
       >
         {children}
@@ -65,41 +64,23 @@ export function EditableText({
   }
 
   return (
-    <textarea
+    <TextField
       aria-label={label}
       placeholder={placeholder}
       value={draft}
-      rows={1}
+      onChange={setDraft}
+      onEnter={() => finish(true)}
+      isMultiline={isMultiline}
+      options={options}
       autoFocus
-      autoCapitalize="off"
-      autoCorrect="off"
       onFocus={(e) => e.target.select()}
-      onChange={(e) =>
-        setDraft(
-          isMultiline ? e.target.value : e.target.value.replace(/\n/g, ' '),
-        )
-      }
       onBlur={() => finish(true)}
       onKeyDown={(e) => {
-        // Enter is also used to choose a suggestion in some languages
-        if (e.nativeEvent.isComposing) return;
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          finish(false);
-        } else if (e.key === 'Enter' && !(isMultiline && e.shiftKey)) {
-          e.preventDefault();
-          finish(true);
-        }
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        finish(false);
       }}
-      ref={(textarea) => {
-        if (!textarea) return;
-        textarea.style.height = '0px';
-        textarea.style.height = `${textarea.scrollHeight}px`;
-      }}
-      className={cn(
-        boxClassName,
-        'min-w-48 resize-none overflow-hidden bg-transparent text-foreground outline-hidden ring-1 ring-ring placeholder:text-muted-foreground',
-      )}
+      className={cn('min-w-48', className, 'text-foreground')}
     />
   );
 }

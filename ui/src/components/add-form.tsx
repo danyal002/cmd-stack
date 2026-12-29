@@ -1,40 +1,20 @@
-'use client';
-
-import { zodResolver } from '@hookform/resolvers/zod';
-import { invoke } from '@tauri-apps/api/core';
-import { useForm } from 'react-hook-form';
-import { z } from 'zod';
-
-import { Button } from '@/components/ui/button';
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { clearError, showError, showNotice } from '@/lib/notifications';
-import { Command } from '@/types/command';
 import { formatBeforeSave } from '@/lib/format';
-import { useCommands, useSettings, useSelectNewCommand } from '@/use-command';
-import { Plus } from 'lucide-react';
-import { startTransition, useEffect } from 'react';
+import { clearError, showError, showNotice } from '@/lib/notifications';
+import { cn } from '@/lib/utils';
+import { Command } from '@/types/command';
+import {
+  useCommands,
+  useSelectNewCommand,
+  useSettings,
+  useTags,
+} from '@/use-command';
+import { invoke } from '@tauri-apps/api/core';
+import { Star } from 'lucide-react';
+import { startTransition, useEffect, useState } from 'react';
 import { ScriptEditor } from './editor/script-editor';
-import { Checkbox } from './ui/checkbox';
-import { Separator } from './ui/separator';
-
-const FormSchema = z.object({
-  command: z.string().min(1, {
-    message: 'Command must be at least 1 character.',
-  }),
-  name: z.string(),
-  tag: z.string(),
-  note: z.string(),
-  favourite: z.boolean(),
-});
+import { ParameterSummary } from './parameter-summary';
+import { Button } from './ui/button';
+import { TextField } from './ui/text-field';
 
 const ADD_ERROR = 'The command could not be added';
 
@@ -42,27 +22,63 @@ interface AddFormProps {
   /** The initial tag */
   tag: string;
   onSuccess: () => void;
+  onCancel: () => void;
   onDirtyChange: (isDirty: boolean) => void;
 }
 
-export function AddForm({ tag, onSuccess, onDirtyChange }: AddFormProps) {
+export function AddForm({
+  tag: initialTag,
+  onSuccess,
+  onCancel,
+  onDirtyChange,
+}: AddFormProps) {
   const [, refreshCommands] = useCommands();
   const [settings] = useSettings();
   const selectNewCommand = useSelectNewCommand();
+  const tags = useTags();
 
-  const form = useForm<z.infer<typeof FormSchema>>({
-    resolver: zodResolver(FormSchema),
-    defaultValues: {
-      command: '',
-      name: '',
-      tag,
-      note: '',
-      favourite: false,
-    },
-  });
+  const [command, setCommand] = useState('');
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const [tag, setTag] = useState(initialTag);
+  const [favourite, setFavourite] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+  const canAdd = command.trim() !== '' && !isAdding;
 
-  const { isDirty } = form.formState;
+  const isDirty = command + name + note !== '' || tag !== initialTag;
   useEffect(() => onDirtyChange(isDirty), [isDirty]);
+
+  async function onAdd() {
+    if (!canAdd) return;
+    setIsAdding(true);
+
+    try {
+      const { command: text, problem } = settings.format_on_save
+        ? await formatBeforeSave(command)
+        : { command };
+      const id = await invoke<Command['id']>('add_command', {
+        command: {
+          command: text,
+          name: name.trim(),
+          tag: tag.trim(),
+          note: note.trim(),
+          favourite,
+        },
+      });
+
+      clearError(ADD_ERROR);
+      if (problem) showNotice('Added without formatting', problem);
+      // Both have to finish together, since the command must be loaded to be shown
+      startTransition(() => {
+        refreshCommands();
+        selectNewCommand(id);
+      });
+      onSuccess();
+    } catch (error) {
+      showError(ADD_ERROR, error);
+      setIsAdding(false);
+    }
+  }
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (!(e.metaKey || e.ctrlKey)) return;
@@ -70,144 +86,86 @@ export function AddForm({ tag, onSuccess, onDirtyChange }: AddFormProps) {
 
     e.preventDefault();
     e.stopPropagation();
-    form.handleSubmit(onSubmit)();
-  }
-
-  async function onSubmit(data: z.infer<typeof FormSchema>) {
-    let problem: string | undefined;
-    if (settings.format_on_save) {
-      const result = await formatBeforeSave(data.command);
-      data = { ...data, command: result.command };
-      problem = result.problem;
-    }
-
-    invoke<Command['id']>('add_command', { command: data })
-      .then((id) => {
-        clearError(ADD_ERROR);
-        if (problem) showNotice('Added without formatting', problem);
-        // Both have to finish together, since the command must be loaded to be shown
-        startTransition(() => {
-          refreshCommands();
-          selectNewCommand(id);
-        });
-        onSuccess();
-      })
-      .catch((error) => showError(ADD_ERROR, error));
+    onAdd();
   }
 
   return (
-    <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        onKeyDownCapture={onKeyDown}
-        className="space-y-4"
-      >
-        <FormField
-          control={form.control}
-          name="command"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Command</FormLabel>
-              <FormControl>
-                <ScriptEditor
-                  label="Command"
-                  placeholder="INSERT INTO users VALUES (@{string[5,10]}, @{int});"
-                  value={field.value}
-                  onChange={field.onChange}
-                  autoFocus
-                  className="[&_.cm-editor]:max-h-[40vh]"
-                />
-              </FormControl>
-              <FormDescription>
-                This is your command. Use multiple lines to write a script.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAdd();
+      }}
+      onKeyDownCapture={onKeyDown}
+      className="flex min-w-0 flex-col gap-3"
+    >
+      {/* The command is typed first, so that tab moves from it to the details shown above */}
+      <div className="space-y-2">
+        <ScriptEditor
+          label="Command"
+          placeholder="Type or paste a command or script"
+          value={command}
+          onChange={setCommand}
+          autoFocus
+          className="[&_.cm-editor]:max-h-[40vh]"
         />
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Name</FormLabel>
-              <FormControl>
-                <Input placeholder="Insert a random user" {...field} />
-              </FormControl>
-              <FormDescription>
-                This is an optional name for the command.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
+        <ParameterSummary command={command} />
+      </div>
+      <div className="-order-1 -mx-1.5 pr-8">
+        <TextField
+          aria-label="Name"
+          placeholder="Add a name"
+          value={name}
+          onChange={setName}
+          onEnter={onAdd}
+          className="text-lg leading-tight font-semibold"
         />
-        <FormField
-          control={form.control}
-          name="tag"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Tag</FormLabel>
-              <FormControl>
-                <Input
-                  placeholder="SQL/INSERT"
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  {...field}
-                />
-              </FormControl>
-              <FormDescription>
-                This is your tag for the command.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
+        <TextField
+          aria-label="Note"
+          placeholder="Add a note"
+          value={note}
+          onChange={setNote}
+          onEnter={onAdd}
+          isMultiline
+          className="text-sm"
         />
-        <FormField
-          control={form.control}
-          name="note"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Note</FormLabel>
-              <FormControl>
-                <Input
-                  placeholder="SQL for inserting a random user"
-                  {...field}
-                />
-              </FormControl>
-              <FormDescription>
-                This is your note for the command.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
+        <TextField
+          aria-label="Tag"
+          placeholder="Add a tag, such as docker/deploy"
+          value={tag}
+          onChange={setTag}
+          onEnter={onAdd}
+          options={tags}
+          className="text-sm"
         />
-        <FormField
-          control={form.control}
-          name="favourite"
-          render={({ field }) => (
-            <FormItem>
-              <div className="flex items-center">
-                <FormLabel className="mr-2">Favourite</FormLabel>
-                <FormControl>
-                  <Checkbox
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-                <FormMessage />
-              </div>
-              <FormDescription>Add this command to favourites.</FormDescription>
-            </FormItem>
-          )}
-        />
-        <Separator />
-        <div className="flex justify-center">
-          <Button className="w-1/2" type="submit">
-            Add Command
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
-      </form>
-    </Form>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={favourite}
+          onClick={() => setFavourite(!favourite)}
+          className="-ml-2 px-2 text-muted-foreground"
+        >
+          <Star className={cn(favourite && 'fill-current')} />
+          Favourite
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onCancel}
+          className="ml-auto"
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={!canAdd}>
+          Add
+          <span aria-hidden className="opacity-60">
+            ⌘⏎
+          </span>
+        </Button>
+      </div>
+    </form>
   );
 }
