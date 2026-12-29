@@ -4,6 +4,7 @@ import {
   Parameter,
   ParameterType,
 } from '@/types/parameter';
+import { showError } from '@/lib/notifications';
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -47,7 +48,11 @@ export function useFilledCommand(text: string) {
   const [problem, setProblem] = useState<string | null>(null);
   const [userValues, setUserValues] = useState<Record<string, string>>({});
   const [randomValues, setRandomValues] = useState<Record<string, string>>({});
-  const [filled, setFilled] = useState<FilledCommand | null>(null);
+  const [result, setResult] = useState<{
+    filled: FilledCommand;
+    parsed: ParsedCommand;
+    values: string[];
+  } | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -99,9 +104,11 @@ export function useFilledCommand(text: string) {
       ),
     })
       .then((newFilled) => {
-        if (isCurrent) setFilled(newFilled);
+        if (isCurrent) setResult({ filled: newFilled, parsed, values });
       })
-      .catch((error) => console.error(error));
+      .catch((error) =>
+        showError('The parameters could not be filled in', error),
+      );
 
     return () => {
       isCurrent = false;
@@ -114,7 +121,14 @@ export function useFilledCommand(text: string) {
     problem,
     values,
     /** Null until the command has been parsed */
-    filled,
+    filled: result?.filled ?? null,
+    /** Whether `filled` includes the latest text and values, rather than the previous ones */
+    isFilledCurrent:
+      problem === null &&
+      result !== null &&
+      result.parsed === parsed &&
+      result.parsed.text === text &&
+      result.values === values,
     setValue(parameter: number, value: string) {
       const key = parameterKeys(parsed?.parameters ?? [])[parameter];
       setUserValues({ ...userValues, [key]: value });

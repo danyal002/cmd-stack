@@ -61,6 +61,7 @@ impl Logic {
             fs::read_to_string(import_file_path).map_err(|e| ImportError::Read(e.to_string()))?;
         let mut import_data: ImportExportFormat = serde_json::from_str(&json_string)?;
         import_data.commands.iter_mut().for_each(normalize);
+        import_data.commands.retain(|c| !c.command.is_empty());
 
         let num_commands = self
             .dal
@@ -146,6 +147,19 @@ mod tests {
             let best = &results.first().expect(search).internal_command.command;
             assert!(best.starts_with(expected), "{search}: {best}");
         }
+    }
+
+    #[test]
+    fn test_blank_commands_are_not_imported() {
+        let (logic, dir) = empty_stack();
+        let import = dir.path().join("import.json");
+        let json = r#"{"commands":[
+            {"command":" \n ","tag":null,"note":null,"favourite":false},
+            {"command":"pwd","tag":null,"note":null,"favourite":false}
+        ]}"#;
+        fs::write(&import, json).unwrap();
+
+        assert_eq!(logic.import_data(&import).unwrap(), 1);
     }
 
     #[test]

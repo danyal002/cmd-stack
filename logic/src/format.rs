@@ -3,7 +3,7 @@
 //! Formatting must never change what a script does, so the result is only used if it passes the
 //! checks in this module.
 
-use ruff_python_formatter::{FormatModuleError, PyFormatOptions, format_module_source};
+use ruff_python_formatter::{FormatModuleError, PyFormatOptions, QuoteStyle, format_module_source};
 use shuck_formatter::{
     FormattedSource, IndentStyle, ShellDialect, ShellFormatOptions, format_source,
 };
@@ -108,7 +108,9 @@ fn format_shell(script: &str, shell: &str) -> Result<String, FormatError> {
 }
 
 fn format_python(script: &str) -> Result<String, FormatError> {
-    format_module_source(script, PyFormatOptions::default())
+    // Changing the quotes could break the script, since the values of parameters may contain them
+    let options = PyFormatOptions::default().with_quote_style(QuoteStyle::Preserve);
+    format_module_source(script, options)
         .map(|formatted| formatted.into_code())
         .map_err(|e| match e {
             FormatModuleError::ParseError(e) => {
@@ -209,9 +211,15 @@ mod tests {
     }
 
     #[test]
+    fn test_python_quotes_are_kept() {
+        let script = "#!/usr/bin/env python3\na = '@{body=}'\nb = \"@{name=}\"\nc = f'{a}'\n";
+        assert_eq!(format_script(script).unwrap().trim(), script.trim());
+    }
+
+    #[test]
     fn test_python() {
         let script = "#!/usr/bin/env python3\nimport sys\ndef f( a,b ):\n  return a+b\nprint(f(@{x=1},'@{y=it's}'))";
-        let expected = "#!/usr/bin/env python3\nimport sys\n\n\ndef f(a, b):\n    return a + b\n\n\nprint(f(@{x=1}, \"@{y=it's}\"))";
+        let expected = "#!/usr/bin/env python3\nimport sys\n\n\ndef f(a, b):\n    return a + b\n\n\nprint(f(@{x=1}, '@{y=it's}'))";
         assert_eq!(format_script(script).unwrap(), expected);
     }
 

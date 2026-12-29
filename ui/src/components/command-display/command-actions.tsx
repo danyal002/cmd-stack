@@ -29,11 +29,20 @@ interface CommandActionsProps {
   command: Command;
   /** The command after replacing the parameters */
   generatedCommand: string;
+  /**
+   * Whether the parameters are up to date. They are out of date for a moment after each change,
+   * which is too short to show, but using the previous values could be harmful.
+   */
+  isCurrent: boolean;
+  /** Whether the parameters cannot be replaced */
+  isInvalid: boolean;
 }
 
 export function CommandActions({
   command,
   generatedCommand,
+  isCurrent,
+  isInvalid,
 }: CommandActionsProps) {
   const [settings] = useSettings();
   const terminal =
@@ -59,6 +68,7 @@ export function CommandActions({
   }
 
   async function onCopy() {
+    if (!isCurrent) return;
     try {
       await navigator.clipboard.writeText(generatedCommand);
     } catch (error) {
@@ -71,6 +81,7 @@ export function CommandActions({
   }
 
   function onRun(shell: 'New' | 'Current') {
+    if (!isCurrent) return;
     invoke('execute_in_terminal', {
       command: generatedCommand,
       name: command.name,
@@ -92,6 +103,7 @@ export function CommandActions({
             variant="ghost"
             size="sm"
             onClick={onCopy}
+            disabled={isInvalid}
             className="h-7 px-2 [&_svg]:size-3.5"
           >
             {isCopied ? <Check /> : <Copy />}
@@ -110,6 +122,7 @@ export function CommandActions({
               type="button"
               size="sm"
               onClick={() => onRun('New')}
+              disabled={isInvalid}
               className={cn(
                 RUN_BUTTON_CLASS_NAME,
                 canUseCurrentShell && 'rounded-r-none',
@@ -126,6 +139,7 @@ export function CommandActions({
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
+                disabled={isInvalid}
                 size="sm"
                 className={cn(
                   RUN_BUTTON_CLASS_NAME,
