@@ -11,7 +11,7 @@ impl FromStr for BooleanParameter {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "@{boolean}" => Ok(Self {}),
+            "@{bool}" => Ok(Self {}),
             _ => Err(ParameterError::InvalidParameter),
         }
     }
@@ -34,14 +34,14 @@ mod tests {
 
     #[test]
     fn test_from_str() {
-        let ret = BooleanParameter::from_str("@{boolean}");
+        let ret = BooleanParameter::from_str("@{bool}");
         assert!(ret.is_ok());
     }
 
     #[test]
     fn test_from_str_errors() {
         // Parameters provided
-        let ret = BooleanParameter::from_str("@{boolean[0, 1]}");
+        let ret = BooleanParameter::from_str("@{bool[0, 1]}");
         assert!(ret.is_err());
 
         // Wrong type
