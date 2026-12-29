@@ -59,7 +59,7 @@ function Param({ parameter, generatedValue }: ParamProps) {
   return (
     <div className="text-sm flex items-center">
       <Label className="font-normal w-[200px]">
-        {parameter.type}{' '}
+        {parameter.type == ParameterType.Uuid ? 'UUID' : parameter.type}{' '}
         {(parameter.type == ParameterType.String ||
           parameter.type == ParameterType.Int) &&
           `(Min: ${parameter.data.min.toString()}, Max: ${parameter.data.max.toString()})`}
