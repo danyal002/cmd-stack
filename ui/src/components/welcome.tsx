@@ -1,3 +1,4 @@
+import { FileUp } from 'lucide-react';
 import { cmdStackIconWithText } from './cmdStackIcon';
 import { Kbd } from './ui/kbd';
 
@@ -25,6 +26,10 @@ export function Welcome() {
           </div>
         ))}
       </dl>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <FileUp className="size-4 shrink-0" />
+        Drop a script file anywhere to add it
+      </p>
     </div>
   );
 }

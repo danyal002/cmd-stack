@@ -86,7 +86,7 @@ docker push "@{app}:@{version}"
 
 Scripts are run by the program in their first line, such as `#!/usr/bin/env python3`, or by `bash` if they do not have one. They run in their own shell, so using `cd` or `export` in a script does not affect your terminal. To keep these changes, choose **Run in current shell** from the menu next to the play button in the GUI. If the script calls `exit`, your shell closes too, and options such as `set -e` stay on after the script finishes.
 
-To add a script from a file in the GUI, drop the file on the window, or choose **Open file** when adding a command. To save a script as a file, choose **Save to file** from its **⋯** menu. The parameters are filled in, and the file can be run directly.
+To add a script from a file in the GUI, drop the file on the window, or choose **Add from file** when adding a command. To save a script as a file, choose **Save to file** from its **⋯** menu. The parameters are filled in, and the file can be run directly.
 
 To run a script, CmdStack writes it to a temporary file which only you can access, and deletes it once the script finishes. Shell and Python scripts can be formatted using the Format button in the GUI. To format them automatically, use the settings in the GUI or `cmdstack config format-on-save true` and `cmdstack config format-on-cli-add true`. Parameters are never changed, and a script is left as it is if the result would not be valid.
 
