@@ -36,10 +36,13 @@ impl SqliteConnectionPool {
             None => Self::default_db_path()?,
         };
 
+        // Connections cache the tables, so only keep those which are opened after migrating
+        let migration_pool = Self::create_connection_pool(&db_path).await?;
+        let result = migrate(&migration_pool, Path::new(&db_path)).await;
+        migration_pool.close().await;
+        result?;
+
         let pool = Self::create_connection_pool(&db_path).await?;
-
-        migrate(&pool, Path::new(&db_path)).await?;
-
         Ok(SqliteConnectionPool { pool })
     }
 
