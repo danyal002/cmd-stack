@@ -55,14 +55,14 @@ pub struct AddArgs {
 /// Arguments for searching and printing commands
 #[derive(Debug, Args, Clone)]
 pub struct SearchArgs {
-    /// The text used to filter by command when searching
+    /// The text used to search commands, tags and notes
     pub command: Option<String>,
 
     /// The text used to filter by tag when searching
     #[clap(long = "tag", short = 't')]
     pub tag: Option<String>,
 
-    /// Display commands in order of most recent use
+    /// Display commands in order of most recent use instead of relevance
     #[clap(long = "recent", short = 'r', action)]
     pub order_by_recently_used: bool,
 

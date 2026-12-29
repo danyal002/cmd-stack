@@ -7,7 +7,7 @@ import { Nav } from '@/components/nav';
 import { TagTree } from '@/components/tag-tree';
 import { cn } from '@/lib/utils';
 import { Command } from '@/types/command';
-import { useCommand } from '@/use-command';
+import { useCommand, useSearch } from '@/use-command';
 import { File, ListFilter, Star, Tags } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AddDialog } from './add-dialog';
@@ -41,6 +41,7 @@ export function MainCommandPage({
   const [selectedTagId, setSelectedTagId] = useState<string | undefined>();
 
   const [command] = useCommand();
+  const [search] = useSearch();
 
   const handleClickTag = (tagId: string | undefined) => {
     setSelectedTagId(tagId);
@@ -51,8 +52,10 @@ export function MainCommandPage({
   };
 
   const sortedCommands = useMemo(() => {
-    return [...commands].sort((a, b) => (a.last_used > b.last_used ? -1 : 1));
-  }, [commands]);
+    // Search results are already ordered by relevance
+    if (search.trim()) return commands;
+    return [...commands].sort((a, b) => b.last_used - a.last_used);
+  }, [commands, search]);
 
   const tagFilteredCommands = selectedTagId
     ? sortedCommands.filter(
