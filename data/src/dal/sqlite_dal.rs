@@ -1,9 +1,9 @@
 use super::sqlite::{SqliteConnectionPool, SqliteDbConnectionError};
-use super::{sqlite, DeleteCommandError, UpdateCommandError};
+use super::{DeleteCommandError, UpdateCommandError, sqlite};
 use super::{InsertCommandError, SelectAllCommandsError};
 use sea_query::{Expr, Query, SqliteQueryBuilder};
-use sqlx::sqlite::{SqliteQueryResult, SqliteRow};
 use sqlx::Row;
+use sqlx::sqlite::{SqliteQueryResult, SqliteRow};
 use std::time::{SystemTime, SystemTimeError, UNIX_EPOCH};
 
 use crate::models::*;

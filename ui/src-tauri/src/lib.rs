@@ -3,13 +3,13 @@ use std::sync::RwLock;
 use data::models::{Command, InternalCommand};
 use itertools::interleave;
 use logic::{
+    Logic, LogicInitError,
     command::{
         AddCommandError, DeleteCommandError, ListCommandError, SearchCommandArgs,
         SearchCommandError, UpdateCommandError,
     },
     config::{Config, ConfigReadError, ConfigWriteError, UiDefaultTerminal},
-    parameters::{parser::SerializableParameter, ParameterError},
-    Logic, LogicInitError,
+    parameters::{ParameterError, parser::SerializableParameter},
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;

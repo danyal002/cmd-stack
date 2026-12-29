@@ -1,5 +1,4 @@
-use crate::{args::ImportExportArgs, Cli};
-use log::error;
+use crate::{Cli, args::ImportExportArgs};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 

@@ -1,14 +1,13 @@
 use crate::{
+    Cli,
     args::AddArgs,
     handlers::CommandInputValidator,
     outputs::{format_output, print_internal_command_table, spacing},
     utils::none_if_empty,
-    Cli,
 };
 use data::models::InternalCommand;
 use inquire::error::InquireError;
 use inquire::{Select, Text};
-use log::error;
 use thiserror::Error;
 
 #[derive(Error, Debug)]

@@ -1,13 +1,13 @@
 use data::dal::{InsertCommandError, SelectAllCommandsError};
 use data::models::{Command, InternalCommand};
-use fuzzy_matcher::skim::SkimMatcherV2;
 use fuzzy_matcher::FuzzyMatcher;
+use fuzzy_matcher::skim::SkimMatcherV2;
 use itertools::interleave;
 use regex::Regex;
 use thiserror::Error;
 
-use crate::parameters::ParameterError;
 use crate::Logic;
+use crate::parameters::ParameterError;
 
 #[derive(Error, Debug)]
 pub enum AddCommandError {
@@ -215,15 +215,12 @@ impl Logic {
     /// ex. 'git commit \"@{} @{}\"' becomes 'git commit \"@{1} @{2}\"'
     pub fn index_parameters_for_display(&self, command: &str) -> (Vec<String>, Vec<String>) {
         let blank_param_regex = Regex::new(r"@\{\s*\}").unwrap();
-        let mut blank_param_num = 1;
-
         let mut indexed_blank_params = Vec::new();
         let mut other_strs = Vec::new();
         let mut last_end = 0;
 
-        for mat in blank_param_regex.find_iter(command) {
-            indexed_blank_params.push(format!("@{{{}}}", blank_param_num));
-            blank_param_num += 1;
+        for (i, mat) in blank_param_regex.find_iter(command).enumerate() {
+            indexed_blank_params.push(format!("@{{{}}}", i + 1));
 
             other_strs.push(command[last_end..mat.start()].to_string());
             last_end = mat.end();

@@ -1,14 +1,13 @@
 use crate::{
+    Cli,
     args::SearchArgs,
     handlers::cli_prompter::{
-        check_search_args_exist, copy_to_clipboard, CopyTextError,
-        PromptUserForCommandSelectionError, SearchArgsUserInput,
+        CopyTextError, PromptUserForCommandSelectionError, SearchArgsUserInput,
+        check_search_args_exist, copy_to_clipboard,
     },
     outputs::spacing,
-    Cli,
 };
 use inquire::InquireError;
-use log::error;
 use logic::{
     command::{SearchCommandArgs, SearchCommandError},
     parameters::parser::SerializableParameter,

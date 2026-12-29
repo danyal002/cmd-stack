@@ -153,9 +153,9 @@ impl Cli {
 
                 if min > max {
                     return Err(ConfigError::InvalidValue(format!(
-                                "param-string-length-min ({}) cannot be greater than param-string-length-max ({})",
-                                min, max
-                            )));
+                        "param-string-length-min ({}) cannot be greater than param-string-length-max ({})",
+                        min, max
+                    )));
                 }
 
                 self.logic.config.param_string_length_min = min;
