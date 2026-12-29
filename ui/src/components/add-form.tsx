@@ -17,7 +17,8 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
-import { useCommands } from '@/use-command';
+import { formatBeforeSave } from '@/lib/format';
+import { useCommands, useSettings } from '@/use-command';
 import { Plus } from 'lucide-react';
 import { useEffect } from 'react';
 import { ScriptEditor } from './editor/script-editor';
@@ -41,6 +42,7 @@ interface AddFormProps {
 
 export function AddForm({ onSuccess, onDirtyChange }: AddFormProps) {
   const [, refreshCommands] = useCommands();
+  const [settings] = useSettings();
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -65,12 +67,20 @@ export function AddForm({ onSuccess, onDirtyChange }: AddFormProps) {
     form.handleSubmit(onSubmit)();
   }
 
-  function onSubmit(data: z.infer<typeof FormSchema>) {
+  async function onSubmit(data: z.infer<typeof FormSchema>) {
+    let problem: string | undefined;
+    if (settings.format_on_save) {
+      const result = await formatBeforeSave(data.command);
+      data = { ...data, command: result.command };
+      problem = result.problem;
+    }
+
     invoke('add_command', { command: data })
       .then((res) => {
         console.log(res);
         toast({
           title: 'Command added ✅ ',
+          description: problem && `Not formatted: ${problem}`,
         });
 
         refreshCommands();

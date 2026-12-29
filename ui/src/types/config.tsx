@@ -30,4 +30,6 @@ export type SettingsConfig = {
   param_int_range_max: number;
   application_theme: ApplicationTheme;
   default_terminal: DefaultTerminal;
+  format_on_save: boolean;
+  format_on_cli_add: boolean;
 };

@@ -16,3 +16,5 @@ tempfile = "3.27.0"
 regex = "1.13.2"
 dirs = "7.0.0"
 uuid = { version = "1.30.0", features = ["v4", "serde"] }
+shuck-formatter = "0.2.13"
+ruff_python_formatter = "0.0.25"

@@ -3,7 +3,7 @@ use crate::{
     args::AddArgs,
     handlers::CommandInputValidator,
     outputs::{format_output, print_internal_command_table, spacing},
-    utils::none_if_empty,
+    utils::{format_if_script, none_if_empty},
 };
 use data::models::InternalCommand;
 use inquire::error::InquireError;
@@ -36,11 +36,14 @@ impl Cli {
         }
         let add_args_exist = args.command.is_some();
 
-        let user_input = if !add_args_exist {
+        let mut user_input = if !add_args_exist {
             prompt_user_for_add_args(args)?
         } else {
             InternalCommand::try_from(args)?
         };
+        if self.logic.config.format_on_cli_add {
+            user_input.command = format_if_script(user_input.command);
+        }
 
         self.logic.add_command(user_input.clone())?;
 

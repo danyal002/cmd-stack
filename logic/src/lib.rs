@@ -4,6 +4,7 @@
 
 pub mod command;
 pub mod config;
+pub mod format;
 pub mod import_export;
 pub mod parameters;
 pub mod script;

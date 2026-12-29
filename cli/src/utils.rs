@@ -1,4 +1,5 @@
-use data::models::InternalCommand;
+use data::models::{InternalCommand, is_script};
+use logic::format::format_script;
 
 pub fn truncate_string(s: &str, width: usize) -> String {
     if s.chars().count() > width {
@@ -34,6 +35,17 @@ pub fn summarize_command(command: &InternalCommand, width: usize) -> String {
     };
     let summary_width = width.saturating_sub(suffix.len());
     truncate_string(&summary, summary_width) + &suffix
+}
+
+/// Formats a command if it is a script. If this fails, the script is kept as it is.
+pub fn format_if_script(command: String) -> String {
+    if !is_script(&command) {
+        return command;
+    }
+    format_script(&command).unwrap_or_else(|reason| {
+        println!("The script was not formatted: {reason}");
+        command
+    })
 }
 
 /// Returns None if the provided string is empty.

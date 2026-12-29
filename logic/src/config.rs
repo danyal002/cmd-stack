@@ -39,6 +39,10 @@ pub struct Config {
     pub param_int_range_max: i32,
     pub application_theme: ApplicationTheme,
     pub default_terminal: UiDefaultTerminal,
+    /// Format scripts when they are saved after editing
+    pub format_on_save: bool,
+    /// Format scripts when they are added using the CLI
+    pub format_on_cli_add: bool,
 }
 
 impl Default for Config {
@@ -52,6 +56,8 @@ impl Default for Config {
             param_int_range_max: 10,
             application_theme: ApplicationTheme::default(),
             default_terminal: UiDefaultTerminal::default(),
+            format_on_save: false,
+            format_on_cli_add: false,
         }
     }
 }

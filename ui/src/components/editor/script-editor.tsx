@@ -1,4 +1,7 @@
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { toast } from '@/hooks/use-toast';
+import { formatScript } from '@/lib/format';
+import { cn, isScript } from '@/lib/utils';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import {
   defaultKeymap,
@@ -16,6 +19,7 @@ import {
   lineNumbers,
   placeholder as placeholderExtension,
 } from '@codemirror/view';
+import { WandSparkles } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { parameters } from './parameters';
 import { isPython, language, syntaxColours } from './syntax';
@@ -31,6 +35,27 @@ function dynamicExtensions(doc: Text) {
 
 /** Marks changes which come from the `value` prop, rather than the user */
 const isExternal = Annotation.define<boolean>();
+
+/** Only replaces the part which is different, so that the cursor stays in place */
+function difference(before: string, after: string) {
+  let start = 0;
+  while (start < before.length && before[start] === after[start]) start++;
+
+  let end = 0;
+  const maxEnd = Math.min(before.length, after.length) - start;
+  while (
+    end < maxEnd &&
+    before[before.length - 1 - end] === after[after.length - 1 - end]
+  ) {
+    end++;
+  }
+
+  return {
+    from: start,
+    to: before.length - end,
+    insert: after.slice(start, after.length - end),
+  };
+}
 
 interface ScriptEditorProps {
   value: string;
@@ -116,5 +141,32 @@ export function ScriptEditor({
     });
   }, [value]);
 
-  return <div ref={parentRef} className={cn('script-editor', className)} />;
+  async function onFormat() {
+    const view = viewRef.current!;
+    const { doc } = view.state;
+    try {
+      const formatted = await formatScript(doc.toString());
+      // Do not overwrite anything that was typed in the meantime
+      if (view.state.doc === doc) {
+        view.dispatch({ changes: difference(doc.toString(), formatted) });
+      }
+    } catch (error) {
+      toast({ title: `${error} ❌` });
+    }
+    view.focus();
+  }
+
+  return (
+    <div className={cn('script-editor', className)}>
+      {isScript(value) && (
+        <div className="mb-1 flex justify-end">
+          <Button type="button" variant="ghost" size="sm" onClick={onFormat}>
+            <WandSparkles />
+            Format
+          </Button>
+        </div>
+      )}
+      <div ref={parentRef} />
+    </div>
+  );
 }

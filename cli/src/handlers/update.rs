@@ -9,7 +9,7 @@ use crate::{
         },
     },
     outputs::{Output, format_output},
-    utils::none_if_empty,
+    utils::{format_if_script, none_if_empty},
 };
 use data::models::InternalCommand;
 use inquire::{Confirm, InquireError, Select, Text};
@@ -110,7 +110,10 @@ impl Cli {
         // Get the new command properties from the user
         Output::UpdateCommandSectionTitle.print();
         if user_selection.internal_command.is_script() {
-            let script = self.edit_script(&user_selection.internal_command.command)?;
+            let mut script = self.edit_script(&user_selection.internal_command.command)?;
+            if self.logic.config.format_on_save {
+                script = format_if_script(script);
+            }
             user_selection.internal_command.command = script;
         }
         let new_internal_command = prompt_user_for_command(user_selection.internal_command)?;
