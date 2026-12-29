@@ -78,7 +78,12 @@ const FormItem = React.forwardRef<
 
   return (
     <FormItemContext.Provider value={{ id }}>
-      <div ref={ref} className={cn("space-y-2", className)} {...props} />
+      {/* Not `space-y-2`, since it adds bottom margins, which inline labels ignore */}
+      <div
+        ref={ref}
+        className={cn("*:not-first:mt-2", className)}
+        {...props}
+      />
     </FormItemContext.Provider>
   )
 })

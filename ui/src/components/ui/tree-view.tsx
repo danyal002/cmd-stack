@@ -5,7 +5,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const treeVariants = cva(
-  'group hover:before:opacity-100 before:absolute before:left-0 px-2 before:w-full before:opacity-0 before:bg-accent before:h-[1.75rem] before:-z-10',
+  'group hover:before:opacity-100 before:absolute before:left-0 px-2 before:w-full before:opacity-0 before:bg-accent before:h-7 before:-z-10',
 );
 
 const selectedTreeVariants = cva(
@@ -267,7 +267,7 @@ const TreeLeaf = React.forwardRef<
           isSelected={selectedItemId === item.id}
           default={defaultLeafIcon}
         />
-        <span className="flex-grow text-xs truncate">{item.name}</span>
+        <span className="grow text-xs truncate">{item.name}</span>
         <TreeActions isSelected={selectedItemId === item.id}>
           {item.actions}
         </TreeActions>
@@ -285,7 +285,7 @@ const AccordionTrigger = React.forwardRef<
     <AccordionPrimitive.Trigger
       ref={ref}
       className={cn(
-        'flex flex-1 w-full items-center py-1.5 transition-all first:[&[data-state=open]>svg]:rotate-90',
+        'flex flex-1 w-full items-center py-1.5 transition-all [&[data-state=open]>svg]:first:rotate-90',
         className,
       )}
       {...props}
