@@ -61,7 +61,7 @@ export function MainCommandPage({
   const hasFilters = filters.scripts || filters.favourites;
 
   return (
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider delayDuration={700}>
       <ResizablePanelGroup
         orientation="horizontal"
         className="h-full items-stretch"
