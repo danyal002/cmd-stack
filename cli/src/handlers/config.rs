@@ -208,7 +208,8 @@ impl Cli {
                 self.logic.config.param_int_range_max = max;
             }
             ConfigArgs::UiDefaultTerminal(ui_default_terminal_args) => {
-                self.logic.config.default_terminal = ui_default_terminal_args.terminal_name.into();
+                self.logic.config.default_terminal =
+                    Some(ui_default_terminal_args.terminal_name.into());
             }
             ConfigArgs::FormatOnSave(args) => self.logic.config.format_on_save = args.enabled,
             ConfigArgs::FormatOnCliAdd(args) => self.logic.config.format_on_cli_add = args.enabled,

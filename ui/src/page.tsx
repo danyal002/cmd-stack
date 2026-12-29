@@ -1,4 +1,5 @@
 import { MainCommandPage } from '@/components/command';
+import { ChooseTerminalDialog } from './components/choose-terminal-dialog';
 import { Toaster } from './components/ui/toaster';
 import { useCommands } from './use-command';
 
@@ -17,6 +18,7 @@ export default function CommandPage() {
           defaultCollapsed={defaultCollapsed}
           navCollapsedSize={50}
         />
+        <ChooseTerminalDialog />
         <Toaster />
       </div>
     </>

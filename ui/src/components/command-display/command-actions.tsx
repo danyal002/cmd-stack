@@ -8,7 +8,7 @@ import {
 import { toast } from '@/hooks/use-toast';
 import { isScript, isShellScript } from '@/lib/utils';
 import { Command } from '@/types/command';
-import { TERMINAL_NAMES } from '@/types/config';
+import { DefaultTerminal, TERMINAL_NAMES } from '@/types/config';
 import { useSettings } from '@/use-command';
 import { invoke } from '@tauri-apps/api/core';
 import { ChevronDown, Copy, Play } from 'lucide-react';
@@ -24,7 +24,8 @@ export function CommandActions({
   generatedCommand,
 }: CommandActionsProps) {
   const [settings] = useSettings();
-  const terminal = TERMINAL_NAMES[settings.default_terminal];
+  const terminal =
+    TERMINAL_NAMES[settings.default_terminal ?? DefaultTerminal.Terminal];
   const canUseCurrentShell =
     isScript(generatedCommand) && isShellScript(generatedCommand);
 

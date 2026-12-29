@@ -7,7 +7,8 @@
     <title>Tauri + React + Typescript</title>
   </head>
 
-  <body>
+  <!-- Dialogs keep the margin of the body, which they can open before the styles are loaded -->
+  <body style="margin: 0">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
