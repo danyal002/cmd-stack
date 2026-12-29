@@ -7,6 +7,9 @@ layer(base);
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* The light blue of the logo */
+  --color-brand: #7ddcff;
+
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);

@@ -71,7 +71,7 @@ function FilterButton({
       className={cn(
         'flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring',
         isActive
-          ? 'border-transparent bg-foreground text-background'
+          ? 'border-transparent bg-brand text-slate-900'
           : 'text-muted-foreground hover:bg-accent hover:text-foreground',
       )}
     >
