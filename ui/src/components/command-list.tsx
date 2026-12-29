@@ -1,9 +1,12 @@
+import { clearError, showError } from '@/lib/notifications';
 import { cn, summarizeCommand } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { invoke } from '@tauri-apps/api/core';
 import { useCommand, useCommands, useSelectCommand } from '@/use-command';
 import { Command } from '@/types/command';
 import { Star } from 'lucide-react';
+
+const FAVOURITE_ERROR = 'The favourite could not be changed';
 
 interface CommandListProps {
   items: Command[];
@@ -15,6 +18,18 @@ export function CommandList({ items, onClearFilters }: CommandListProps) {
   const [command] = useCommand();
   const selectCommand = useSelectCommand();
   const [, refreshCommands] = useCommands();
+
+  function toggleFavourite(command: Command) {
+    invoke('update_command', {
+      commandId: command.id,
+      command: { ...command, favourite: !command.favourite },
+    })
+      .then(() => {
+        clearError(FAVOURITE_ERROR);
+        refreshCommands();
+      })
+      .catch((error) => showError(FAVOURITE_ERROR, error));
+  }
 
   if (items.length === 0) {
     return (
@@ -36,67 +51,59 @@ export function CommandList({ items, onClearFilters }: CommandListProps) {
   return (
     <div className="flex flex-col gap-2 p-4 pt-0">
       {items.map((item) => (
-        <button
-          key={item.id}
-          className={cn(
-            'group flex flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-all hover:bg-accent',
-            command.selected === item.id && 'bg-muted',
-          )}
-          onClick={() => selectCommand(item.id)}
-        >
-          <div className="flex w-full flex-col gap-1">
-            <div className="flex items-center">
-              <div className="truncate flex items-center gap-2">
-                <div className="truncate font-semibold">
-                  {item.name || summarizeCommand(item.command)}
+        <div key={item.id} className="group relative">
+          <button
+            type="button"
+            className={cn(
+              'flex w-full flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-all hover:bg-accent',
+              command.selected === item.id && 'bg-muted',
+            )}
+            onClick={() => selectCommand(item.id)}
+          >
+            <div className="flex w-full flex-col gap-1">
+              <div className="flex items-center">
+                <div className="truncate flex items-center gap-2">
+                  <div className="truncate font-semibold">
+                    {item.name || summarizeCommand(item.command)}
+                  </div>
                 </div>
               </div>
+              {item.name && (
+                <div className="truncate font-robotomono text-xs">
+                  {summarizeCommand(item.command)}
+                </div>
+              )}
             </div>
-            {item.name && (
-              <div className="truncate font-robotomono text-xs">
-                {summarizeCommand(item.command)}
+            {item.note && (
+              <div className="line-clamp-2 text-xs text-muted-foreground">
+                {item.note.substring(0, 300)}
               </div>
             )}
-          </div>
-          {item.note && (
-            <div className="line-clamp-2 text-xs text-muted-foreground">
-              {item.note.substring(0, 300)}
+            <div className="w-full flex items-center gap-2">
+              <Badge
+                key={item.tag}
+                variant={item.tag ? 'outline' : 'secondary'}
+                className={cn(!item.tag && 'text-secondary-foreground/40')}
+              >
+                {item.tag ? item.tag : 'Untagged'}
+              </Badge>
             </div>
-          )}
-          <div className="w-full flex items-center gap-2">
-            <Badge
-              key={item.tag}
-              variant={item.tag ? 'outline' : 'secondary'}
-              className={cn(!item.tag && 'text-secondary-foreground/40')}
-            >
-              {item.tag ? item.tag : 'Untagged'}
-            </Badge>
+          </button>
+          <button
+            type="button"
+            aria-label="Favourite"
+            aria-pressed={item.favourite}
+            onClick={() => toggleFavourite(item)}
+            className={cn(
+              'absolute right-3 bottom-3 rounded-sm p-1 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden',
+              item.favourite && 'opacity-100',
+            )}
+          >
             <Star
-              className={cn(
-                'ml-auto h-3.5 hover:stroke-foreground stroke-muted-foreground invisible group-hover:visible',
-                item.favourite &&
-                  'visible fill-muted-foreground hover:fill-foreground',
-              )}
-              onClick={(e) => {
-                e.stopPropagation();
-                invoke('update_command', {
-                  commandId: item.id,
-                  command: {
-                    ...item,
-                    favourite: !item.favourite,
-                  },
-                })
-                  .then((res) => {
-                    console.log(res);
-                    refreshCommands();
-                  })
-                  .catch((error) => {
-                    console.log(error);
-                  });
-              }}
+              className={cn('size-3.5', item.favourite && 'fill-current')}
             />
-          </div>
-        </button>
+          </button>
+        </div>
       ))}
     </div>
   );

@@ -24,6 +24,7 @@ interface CommandBoxProps {
   onCancel: () => void;
 
   filled: FilledCommand;
+  isFilledCurrent: boolean;
   /** Called when a single command is changed before running it, without saving the change */
   onChangeFilled: (text: string) => void;
   /** Why the parameters cannot be filled in */
@@ -44,6 +45,7 @@ export function CommandBox({
   onSave,
   onCancel,
   filled,
+  isFilledCurrent,
   onChangeFilled,
   problem,
   parameters,
@@ -111,6 +113,8 @@ export function CommandBox({
             <CommandActions
               command={command}
               generatedCommand={filled.command}
+              isCurrent={isFilledCurrent}
+              isInvalid={problem !== null}
             />
           )}
         </div>

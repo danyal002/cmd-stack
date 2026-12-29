@@ -52,8 +52,15 @@ function SelectedCommand({ command }: { command: Command }) {
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
 
-  const { parameters, problem, values, filled, setValue, regenerate } =
-    useFilledCommand(draft);
+  const {
+    parameters,
+    problem,
+    values,
+    filled,
+    isFilledCurrent,
+    setValue,
+    regenerate,
+  } = useFilledCommand(draft);
   const [activeParameter, setActiveParameter] = useState<number | null>(null);
   /** A single command which was changed before running it */
   const [tweaked, setTweaked] = useState<FilledCommand | null>(null);
@@ -178,6 +185,7 @@ function SelectedCommand({ command }: { command: Command }) {
               onChangeFilled={(text) =>
                 setTweaked({ command: text, values: [] })
               }
+              isFilledCurrent={isFilledCurrent}
               problem={problem}
               parameters={parameters}
               activeParameter={activeParameter}

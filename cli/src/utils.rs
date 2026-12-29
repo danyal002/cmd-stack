@@ -13,6 +13,11 @@ pub fn truncate_string(s: &str, width: usize) -> String {
     }
 }
 
+/// Replaces line breaks, and any other whitespace, with single spaces
+pub fn single_line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Describes a command on a single line, including its name if it has one.
 ///
 /// Scripts are shown as their first line and the number of lines after it
