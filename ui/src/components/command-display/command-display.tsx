@@ -2,7 +2,8 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { clearError, showError, showNotice } from '@/lib/notifications';
 import { formatBeforeSave } from '@/lib/format';
-import { isScript } from '@/lib/utils';
+import { useShortcut } from '@/lib/shortcuts';
+import { cn, isScript, summarizeCommand } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { FilledCommand, isUserProvided } from '@/types/parameter';
 import {
@@ -18,7 +19,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { RefreshCwIcon } from 'lucide-react';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { DiscardDialog } from '../discard-dialog';
-import { ScrollArea } from '../ui/scroll-area';
 import { Welcome } from '../welcome';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { CommandBox, CommandTab } from './command-box';
@@ -47,6 +47,20 @@ function SelectedCommand({ command }: { command: Command }) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
   const [tab, setTab] = useState<CommandTab>('filled');
+  const [isExpanded, setIsExpanded] = useState(false);
+  // Shows the search box
+  useShortcut('k', () => setIsExpanded(false));
+  useEffect(() => {
+    if (!isExpanded) return;
+    function onKeyDown(e: KeyboardEvent) {
+      // Escape closes anything that is open first, such as suggestions or a menu
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('[role=dialog], [role=menu]')) return;
+      setIsExpanded(false);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isExpanded]);
 
   /** What the user sees, including changes which are still being saved */
   const [saved, setSaved] = useState(command);
@@ -223,78 +237,98 @@ function SelectedCommand({ command }: { command: Command }) {
         onCancel={() => setIsConfirmingDelete(false)}
         onDiscard={onDelete}
       />
-      <div onKeyDownCapture={onKeyDown} className="flex h-screen flex-col">
-        <CommandDetails
-          command={saved}
-          onSave={save}
-          menu={
-            <CommandMenu
-              onSaveToFile={isScript(draft) ? onSaveToFile : undefined}
-              canSaveToFile={problem === null}
-              onDuplicate={onDuplicate}
-              onDelete={() =>
-                hasUnsavedChanges ? setIsConfirmingDelete(true) : onDelete()
-              }
-            />
-          }
-        />
-        <Separator />
-        <ScrollArea className="flex-1">
-          <div className="space-y-4 p-4">
-            <CommandBox
+      <div
+        onKeyDownCapture={onKeyDown}
+        className={cn(
+          'flex h-screen flex-col',
+          isExpanded && 'fixed inset-0 z-40 bg-background',
+        )}
+      >
+        {isExpanded ? (
+          <h2 className="truncate px-4 pt-3 text-sm font-semibold">
+            {saved.name || summarizeCommand(saved.command)}
+          </h2>
+        ) : (
+          <>
+            <CommandDetails
               command={saved}
-              tab={tab}
-              onChangeTab={setTab}
-              draft={draft}
-              onChangeDraft={setDraft}
-              hasUnsavedChanges={hasUnsavedChanges}
-              onSave={() => onSaveDraft()}
-              onCancel={() => {
-                setDraft(saved.command);
-                setTab('filled');
-              }}
-              filled={tweaked ?? filled ?? { command: draft, values: [] }}
-              onChangeFilled={(text) =>
-                setTweaked({ command: text, values: [] })
-              }
-              isFilledCurrent={isFilledCurrent}
-              problem={problem}
-              parameters={parameters}
-              activeParameter={activeParameter}
-              onClickParameter={onClickParameter}
-            />
-            {parameters.length > 0 && (
-              <div>
-                <div className="mb-1 flex h-9 items-center">
-                  <h3 className="text-sm font-medium">Parameters</h3>
-                  {/* Only allow regenerating parameters if any are randomly generated */}
-                  {parameters.some((p) => !isUserProvided(p)) && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          type="button"
-                          onClick={regenerate}
-                        >
-                          <RefreshCwIcon size={12} />
-                          <span className="sr-only">Regenerate Parameters</span>
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Regenerate Parameters</TooltipContent>
-                    </Tooltip>
-                  )}
-                </div>
-                <ParamViewer
-                  parameters={parameters}
-                  values={values}
-                  onChangeValue={setValue}
-                  onFocusParameter={setActiveParameter}
+              onSave={save}
+              menu={
+                <CommandMenu
+                  onSaveToFile={isScript(draft) ? onSaveToFile : undefined}
+                  canSaveToFile={problem === null}
+                  onDuplicate={onDuplicate}
+                  onDelete={() =>
+                    hasUnsavedChanges ? setIsConfirmingDelete(true) : onDelete()
+                  }
                 />
+              }
+            />
+            <Separator />
+          </>
+        )}
+        {/* The same elements are used when expanded, so that the editors are not created again */}
+        <div
+          className={cn(
+            'min-h-0 flex-1 p-4',
+            isExpanded ? 'flex gap-4' : 'space-y-4 overflow-y-auto',
+          )}
+        >
+          <CommandBox
+            command={saved}
+            tab={tab}
+            onChangeTab={setTab}
+            draft={draft}
+            onChangeDraft={setDraft}
+            hasUnsavedChanges={hasUnsavedChanges}
+            onSave={() => onSaveDraft()}
+            onCancel={() => {
+              setDraft(saved.command);
+              setTab('filled');
+            }}
+            filled={tweaked ?? filled ?? { command: draft, values: [] }}
+            onChangeFilled={(text) => setTweaked({ command: text, values: [] })}
+            isFilledCurrent={isFilledCurrent}
+            problem={problem}
+            parameters={parameters}
+            activeParameter={activeParameter}
+            onClickParameter={onClickParameter}
+            isExpanded={isExpanded}
+            onToggleExpanded={() => setIsExpanded(!isExpanded)}
+          />
+          {parameters.length > 0 && (
+            <div
+              className={cn(isExpanded && 'w-72 shrink-0 overflow-y-auto px-1')}
+            >
+              <div className="mb-1 flex h-9 items-center">
+                <h3 className="text-sm font-medium">Parameters</h3>
+                {/* Only allow regenerating parameters if any are randomly generated */}
+                {parameters.some((p) => !isUserProvided(p)) && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        type="button"
+                        onClick={regenerate}
+                      >
+                        <RefreshCwIcon size={12} />
+                        <span className="sr-only">Regenerate Parameters</span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Regenerate Parameters</TooltipContent>
+                  </Tooltip>
+                )}
               </div>
-            )}
-          </div>
-        </ScrollArea>
+              <ParamViewer
+                parameters={parameters}
+                values={values}
+                onChangeValue={setValue}
+                onFocusParameter={setActiveParameter}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </>
   );

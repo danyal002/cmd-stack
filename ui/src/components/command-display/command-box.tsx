@@ -1,7 +1,9 @@
 import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { FilledCommand, Parameter } from '@/types/parameter';
+import { Maximize2, Minimize2, X } from 'lucide-react';
 import { useRef } from 'react';
+import { BarButton, WrapButton } from '../editor/bar-button';
 import { CodeBar } from '../editor/code-bar';
 import { FormatButton } from '../editor/format-button';
 import { ScriptEditor, ScriptEditorHandle } from '../editor/script-editor';
@@ -32,6 +34,10 @@ interface CommandBoxProps {
   parameters: Parameter[];
   activeParameter: number | null;
   onClickParameter: (parameter: number) => void;
+
+  /** Whether this fills the window */
+  isExpanded: boolean;
+  onToggleExpanded: () => void;
 }
 
 /** Shows a command, and the actions to edit and use it */
@@ -51,11 +57,22 @@ export function CommandBox({
   parameters,
   activeParameter,
   onClickParameter,
+  isExpanded,
+  onToggleExpanded,
 }: CommandBoxProps) {
   const editorRef = useRef<ScriptEditorHandle>(null);
 
+  const sizeClassName = isExpanded
+    ? 'min-h-0 flex-1 [&_.cm-editor]:h-full'
+    : '[&_.cm-editor]:max-h-[45vh]';
+
   return (
-    <div className="script-editor">
+    <div
+      className={cn(
+        'script-editor',
+        isExpanded && 'flex min-h-0 min-w-0 flex-1 flex-col',
+      )}
+    >
       <CodeBar>
         <div className="flex rounded-md bg-muted p-0.5 text-xs">
           <TabButton
@@ -84,6 +101,13 @@ export function CommandBox({
           </TabButton>
         </div>
         <div className="flex items-center gap-1">
+          <BarButton
+            icon={isExpanded ? Minimize2 : Maximize2}
+            label={isExpanded ? 'Shrink (Esc)' : 'Expand'}
+            onClick={onToggleExpanded}
+          />
+          {/* Can be found by expanding if there is no space */}
+          <WrapButton className="hidden @sm:inline-flex" />
           {tab === 'edit' && (
             <FormatButton
               text={draft}
@@ -97,8 +121,10 @@ export function CommandBox({
                 variant="ghost"
                 size="sm"
                 onClick={onCancel}
+                className="px-2 @sm:px-3"
               >
-                Cancel
+                <X className="@sm:hidden" />
+                <span className="sr-only @sm:not-sr-only">Cancel</span>
               </Button>
               <Button
                 type="button"
@@ -126,10 +152,7 @@ export function CommandBox({
         value={draft}
         onChange={onChangeDraft}
         isEmbedded
-        className={cn(
-          '[&_.cm-editor]:max-h-[45vh]',
-          tab !== 'edit' && 'hidden',
-        )}
+        className={cn(sizeClassName, tab !== 'edit' && 'hidden')}
       />
       {tab === 'filled' &&
         (problem ? (
@@ -152,7 +175,7 @@ export function CommandBox({
             onChange={isScript(draft) ? undefined : onChangeFilled}
             // Whether it can be changed is only applied when it is created
             key={String(isScript(draft))}
-            className="[&_.cm-editor]:max-h-[45vh]"
+            className={sizeClassName}
           />
         ))}
     </div>
