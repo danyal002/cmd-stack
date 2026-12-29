@@ -14,10 +14,14 @@ use logic::{
         analysis::ParameterUsage,
         parser::{FilledCommand, Parameter},
     },
-    script::{discard_script, prepare_script, prepare_sourced_script, quote},
+    script::{
+        discard_script, export_file_name, export_script, prepare_script, prepare_sourced_script,
+        quote,
+    },
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
+use tauri_plugin_dialog::DialogExt;
 use thiserror::Error;
 
 pub struct Ui {
@@ -50,6 +54,8 @@ pub enum UiError {
     Format(#[from] FormatError),
     #[error("Failed to execute command in terminal: {0}")]
     ExecuteCommand(String),
+    #[error("{0}")]
+    SaveScript(String),
 }
 
 // we must manually implement serde::Serialize (https://github.com/tauri-apps/tauri/discussions/8805)
@@ -363,6 +369,34 @@ fn type_in_terminal(terminal: &UiDefaultTerminal, command: &str) -> Result<(), U
     Ok(())
 }
 
+/// Asks the user where to save a script, and returns the path unless they cancel.
+///
+/// The dialog is opened here so that the frontend cannot write to other files. This is async so
+/// that waiting for the user does not block the main thread.
+#[tauri::command]
+async fn save_script(
+    script: String,
+    name: Option<String>,
+    window: tauri::Window,
+) -> Result<Option<String>, UiError> {
+    let file_name = export_file_name(&script, name.as_deref());
+    let Some(path) = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_file_name(file_name)
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+
+    let path = path
+        .into_path()
+        .map_err(|e| UiError::SaveScript(e.to_string()))?;
+    export_script(&path, &script).map_err(|e| UiError::SaveScript(e.to_string()))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 #[tauri::command]
 fn update_command_last_used(command_id: i64, state: State<Ui>) -> Result<(), UiError> {
     if let Ok(logic) = state.logic.write() {
@@ -378,6 +412,7 @@ pub fn run() {
         .unwrap();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(Ui {
             logic: logic.into(),
         })
@@ -397,7 +432,8 @@ pub fn run() {
             installed_terminals,
             update_command_last_used,
             execute_in_terminal,
-            format_script
+            format_script,
+            save_script
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

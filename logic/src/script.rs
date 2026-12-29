@@ -99,6 +99,49 @@ fn normalize(script: &str) -> String {
     script.trim().replace("\r\n", "\n") + "\n"
 }
 
+/// The suggested name of the file when saving a script. ex. `deploy-service.sh`
+pub fn export_file_name(script: &str, name: Option<&str>) -> String {
+    let extension = extension(script);
+    let name = name.unwrap_or_default();
+    // The name may already be the name of a file
+    file_name(name.strip_suffix(extension).unwrap_or(name)) + extension
+}
+
+fn extension(script: &str) -> &'static str {
+    let first_line = script.trim_start().lines().next().unwrap_or_default();
+    let Some(interpreter) = first_line.strip_prefix("#!") else {
+        return ".sh";
+    };
+    // ex. "/bin/bash -e" or "/usr/bin/env python3"
+    interpreter
+        .split_whitespace()
+        .map(|word| word.rsplit('/').next().unwrap_or(word))
+        .find_map(|program| match program {
+            "sh" | "bash" | "dash" | "ksh" => Some(".sh"),
+            "zsh" => Some(".zsh"),
+            "node" => Some(".js"),
+            "ruby" => Some(".rb"),
+            "perl" => Some(".pl"),
+            _ if program.starts_with("python") => Some(".py"),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+/// Saves a script as a file which can be run directly
+pub fn export_script(path: &Path, script: &str) -> io::Result<()> {
+    let mut script = normalize(script);
+    if !script.starts_with("#!") {
+        // Otherwise, the user's shell would choose what to run it with
+        script.insert_str(0, "#!/usr/bin/env bash\n");
+    }
+    fs::write(path, script)?;
+
+    // Whoever can read the file can also run it
+    let mode = fs::metadata(path)?.permissions().mode();
+    fs::set_permissions(path, fs::Permissions::from_mode(mode | (mode & 0o444) >> 2))
+}
+
 /// Deletes a script which was prepared, but could not be run
 pub fn discard_script(path: &Path) {
     if let Some(dir) = path.parent() {
@@ -347,5 +390,38 @@ mod tests {
     #[test]
     fn test_quote() {
         assert_eq!(quote(Path::new("/a b/it's")), r"'/a b/it'\''s'");
+    }
+
+    #[test]
+    fn test_export_file_name() {
+        for (script, name, expected) in [
+            ("ls\npwd", Some("Deploy service!"), "deploy-service.sh"),
+            ("ls\npwd", None, "script.sh"),
+            ("#!/bin/bash -e\nls", Some("deploy.sh"), "deploy.sh"),
+            ("#!/usr/bin/env python3\n1", Some("Report"), "report.py"),
+            ("#!/usr/bin/env -S python3.12 -u\n1", None, "script.py"),
+            ("#!/bin/zsh\nls", None, "script.zsh"),
+            ("#!/usr/bin/env unknown\nls", Some("a"), "a"),
+            ("ls", Some("../../etc/passwd"), "etc-passwd.sh"),
+        ] {
+            assert_eq!(export_file_name(script, name), expected);
+        }
+    }
+
+    #[test]
+    fn test_exported_script_can_be_run() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("my script.sh");
+        // Arrays are not supported by every shell
+        export_script(&path, "a=(1 2)\r\necho \"${a[1]} $1\"").unwrap();
+        let output = Command::new(&path).arg("x").output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&output.stdout), "2 x\n");
+
+        // Replaces the whole file, and does not change who can read it
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        export_script(&path, "#!/bin/sh\necho hi").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "#!/bin/sh\necho hi\n");
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
     }
 }

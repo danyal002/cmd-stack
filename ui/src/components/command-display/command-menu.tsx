@@ -1,4 +1,4 @@
-import { CopyPlus, Ellipsis, Trash2 } from 'lucide-react';
+import { CopyPlus, Ellipsis, FileDown, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -9,11 +9,19 @@ import {
 } from '../ui/dropdown-menu';
 
 interface CommandMenuProps {
+  /** Only provided for scripts */
+  onSaveToFile?: () => void;
+  canSaveToFile: boolean;
   onDuplicate: () => void;
   onDelete: () => void;
 }
 
-export function CommandMenu({ onDuplicate, onDelete }: CommandMenuProps) {
+export function CommandMenu({
+  onSaveToFile,
+  canSaveToFile,
+  onDuplicate,
+  onDelete,
+}: CommandMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -32,6 +40,16 @@ export function CommandMenu({ onDuplicate, onDelete }: CommandMenuProps) {
           <CopyPlus />
           Duplicate
         </DropdownMenuItem>
+        {onSaveToFile && (
+          <DropdownMenuItem
+            onClick={onSaveToFile}
+            disabled={!canSaveToFile}
+            className="cursor-pointer"
+          >
+            <FileDown />
+            Save to file
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={onDelete}

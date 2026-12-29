@@ -9,8 +9,8 @@ import {
   useTags,
 } from '@/use-command';
 import { invoke } from '@tauri-apps/api/core';
-import { Star } from 'lucide-react';
-import { startTransition, useEffect, useState } from 'react';
+import { FileUp, Star } from 'lucide-react';
+import { startTransition, useRef, useState } from 'react';
 import { ScriptEditor } from './editor/script-editor';
 import { ParameterSummary } from './parameter-summary';
 import { Button } from './ui/button';
@@ -18,35 +18,38 @@ import { TextField } from './ui/text-field';
 
 const ADD_ERROR = 'The command could not be added';
 
-interface AddFormProps {
-  /** The initial tag */
+export interface NewCommand {
+  command: string;
+  name: string;
   tag: string;
+  note: string;
+  favourite: boolean;
+}
+
+interface AddFormProps {
+  draft: NewCommand;
+  onChange: (changes: Partial<NewCommand>) => void;
+  onOpenFile: (file: File) => void;
   onSuccess: () => void;
   onCancel: () => void;
-  onDirtyChange: (isDirty: boolean) => void;
 }
 
 export function AddForm({
-  tag: initialTag,
+  draft,
+  onChange,
+  onOpenFile,
   onSuccess,
   onCancel,
-  onDirtyChange,
 }: AddFormProps) {
   const [, refreshCommands] = useCommands();
   const [settings] = useSettings();
   const selectNewCommand = useSelectNewCommand();
   const tags = useTags();
 
-  const [command, setCommand] = useState('');
-  const [name, setName] = useState('');
-  const [note, setNote] = useState('');
-  const [tag, setTag] = useState(initialTag);
-  const [favourite, setFavourite] = useState(false);
+  const { command, name, tag, note, favourite } = draft;
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [isAdding, setIsAdding] = useState(false);
   const canAdd = command.trim() !== '' && !isAdding;
-
-  const isDirty = command + name + note !== '' || tag !== initialTag;
-  useEffect(() => onDirtyChange(isDirty), [isDirty]);
 
   async function onAdd() {
     if (!canAdd) return;
@@ -104,7 +107,7 @@ export function AddForm({
           label="Command"
           placeholder="Type or paste a command or script"
           value={command}
-          onChange={setCommand}
+          onChange={(command) => onChange({ command })}
           autoFocus
           className="[&_.cm-editor]:max-h-[40vh]"
         />
@@ -115,7 +118,7 @@ export function AddForm({
           aria-label="Name"
           placeholder="Add a name"
           value={name}
-          onChange={setName}
+          onChange={(name) => onChange({ name })}
           onEnter={onAdd}
           className="text-lg leading-tight font-semibold"
         />
@@ -123,7 +126,7 @@ export function AddForm({
           aria-label="Note"
           placeholder="Add a note"
           value={note}
-          onChange={setNote}
+          onChange={(note) => onChange({ note })}
           onEnter={onAdd}
           isMultiline
           className="text-sm"
@@ -132,7 +135,7 @@ export function AddForm({
           aria-label="Tag"
           placeholder="Add a tag, such as docker/deploy"
           value={tag}
-          onChange={setTag}
+          onChange={(tag) => onChange({ tag })}
           onEnter={onAdd}
           options={tags}
           className="text-sm"
@@ -144,12 +147,34 @@ export function AddForm({
           variant="ghost"
           size="sm"
           aria-pressed={favourite}
-          onClick={() => setFavourite(!favourite)}
+          onClick={() => onChange({ favourite: !favourite })}
           className="-ml-2 px-2 text-muted-foreground"
         >
           <Star className={cn(favourite && 'fill-current')} />
           Favourite
         </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => fileInputRef.current?.click()}
+          className="px-2 text-muted-foreground"
+        >
+          <FileUp />
+          Open file
+        </Button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          aria-label="Script file"
+          onChange={(e) => {
+            const [file] = e.target.files ?? [];
+            if (file) onOpenFile(file);
+            // Allows the same file to be opened again
+            e.target.value = '';
+          }}
+          className="hidden"
+        />
         <Button
           type="button"
           variant="ghost"

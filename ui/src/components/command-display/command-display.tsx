@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { clearError, showError, showNotice } from '@/lib/notifications';
 import { formatBeforeSave } from '@/lib/format';
+import { isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { FilledCommand, isUserProvided } from '@/types/parameter';
 import {
@@ -27,6 +28,7 @@ import { parameterInputId, ParamViewer } from './param-viewer';
 import { useFilledCommand } from './use-filled-command';
 
 const SAVE_ERROR = 'Your changes could not be saved';
+const FILE_ERROR = 'The script could not be saved to a file';
 const DUPLICATE_ERROR = 'The command could not be duplicated';
 
 export function CommandDisplay({ command }: { command: Command | null }) {
@@ -154,6 +156,20 @@ function SelectedCommand({ command }: { command: Command }) {
     onSaveDraft({ keepEditing: e.key === 's' });
   }
 
+  async function onSaveToFile() {
+    if (!filled || !isFilledCurrent) return;
+    try {
+      const path = await invoke<string | null>('save_script', {
+        script: filled.command,
+        name: saved.name,
+      });
+      clearError(FILE_ERROR);
+      if (path) showNotice('Script saved', path);
+    } catch (error) {
+      showError(FILE_ERROR, error);
+    }
+  }
+
   async function onDuplicate() {
     // Include any changes which are still being saved
     await saves.queue;
@@ -213,6 +229,8 @@ function SelectedCommand({ command }: { command: Command }) {
           onSave={save}
           menu={
             <CommandMenu
+              onSaveToFile={isScript(draft) ? onSaveToFile : undefined}
+              canSaveToFile={problem === null}
               onDuplicate={onDuplicate}
               onDelete={() =>
                 hasUnsavedChanges ? setIsConfirmingDelete(true) : onDelete()
