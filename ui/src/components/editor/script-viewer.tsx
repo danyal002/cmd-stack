@@ -101,6 +101,7 @@ interface ScriptViewerProps {
   /** The parameter to outline the values of */
   activeParameter?: number | null;
   onClickParameter?: (parameter: number) => void;
+  onDoubleClick?: (position: number) => void;
   /** The text can only be changed if this is provided */
   onChange?: (script: string) => void;
   label: string;
@@ -113,6 +114,7 @@ export function ScriptViewer({
   parameters,
   activeParameter = null,
   onClickParameter,
+  onDoubleClick,
   onChange,
   label,
   className,
@@ -120,8 +122,8 @@ export function ScriptViewer({
   const parentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>(null);
   const dynamicRef = useRef(new Compartment());
-  const callbacksRef = useRef({ onClickParameter, onChange });
-  callbacksRef.current = { onClickParameter, onChange };
+  const callbacksRef = useRef({ onClickParameter, onDoubleClick, onChange });
+  callbacksRef.current = { onClickParameter, onDoubleClick, onChange };
 
   function dynamicExtensions(doc: Text) {
     return [
@@ -154,6 +156,19 @@ export function ScriptViewer({
           ...searchKeymap,
         ]),
         EditorView.domEventHandlers({
+          // Not `dblclick`, since the first click on a value replaces its element
+          mousedown(event, view) {
+            const { onDoubleClick } = callbacksRef.current;
+            if (event.detail !== 2 || !onDoubleClick) return false;
+
+            const position = view.posAtCoords(
+              { x: event.clientX, y: event.clientY },
+              false,
+            );
+            onDoubleClick(position);
+            event.preventDefault();
+            return true;
+          },
           click(event) {
             const parameter = (event.target as Element)
               .closest(`[${PARAMETER_ATTRIBUTE}]`)
