@@ -9,7 +9,7 @@ use handlers::add::HandleAddError;
 use handlers::delete::HandleDeleteError;
 use handlers::search::HandleSearchError;
 use handlers::update::HandleUpdateError;
-use log::{error, LevelFilter, SetLoggerError};
+use log::{LevelFilter, SetLoggerError, error};
 use log4rs::append::file::FileAppender;
 use log4rs::config::runtime::ConfigErrors;
 use log4rs::config::{Appender, Config, Root};

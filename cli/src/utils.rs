@@ -3,7 +3,7 @@ pub fn truncate_string(s: &str, width: usize) -> String {
         if width < 3 {
             "...".to_string()
         } else {
-            format!("{}...", &s.chars().take(width - 3).collect::<String>())
+            format!("{}...", s.chars().take(width - 3).collect::<String>())
         }
     } else {
         s.to_string()
@@ -13,11 +13,7 @@ pub fn truncate_string(s: &str, width: usize) -> String {
 /// Returns None if the provided string is empty.
 /// If a string only contains whitespace, None is returned.
 pub fn none_if_empty(s: String) -> Option<String> {
-    if !s.trim().is_empty() {
-        Some(s)
-    } else {
-        None
-    }
+    if !s.trim().is_empty() { Some(s) } else { None }
 }
 
 #[cfg(test)]

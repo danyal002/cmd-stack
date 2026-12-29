@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::Config;
 
 use super::{
-    populator::RandomNumberGenerator, FromStrWithConfig, GenerateRandomValues, ParameterError,
+    FromStrWithConfig, GenerateRandomValues, ParameterError, populator::RandomNumberGenerator,
 };
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -83,8 +83,8 @@ impl GenerateRandomValues for StringParameter {
 #[cfg(test)]
 mod tests {
     use crate::{
-        parameters::{string::StringParameter, FromStrWithConfig},
         Config,
+        parameters::{FromStrWithConfig, string::StringParameter},
     };
 
     #[test]

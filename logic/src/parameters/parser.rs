@@ -3,9 +3,9 @@ use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
 use super::{
-    blank::BlankParameter, boolean::BooleanParameter, int::IntParameter,
-    populator::RandomNumberGenerator, string::StringParameter, uuid::UuidParameter,
-    FromStrWithConfig, GenerateRandomValues, ParameterError,
+    FromStrWithConfig, GenerateRandomValues, ParameterError, blank::BlankParameter,
+    boolean::BooleanParameter, int::IntParameter, populator::RandomNumberGenerator,
+    string::StringParameter, uuid::UuidParameter,
 };
 use crate::Logic;
 
@@ -91,7 +91,7 @@ impl Logic {
 
 #[cfg(test)]
 mod tests {
-    use crate::{parameters::parser::SerializableParameter, Logic};
+    use crate::{Logic, parameters::parser::SerializableParameter};
 
     #[test]
     fn test_parse_parameters_no_parameter() {
@@ -115,13 +115,10 @@ mod tests {
         assert!(ret.is_ok());
         let (non_parameter_strings, parameters) = ret.unwrap();
         assert_eq!(parameters.len(), 4);
-        matches!(
-            parameters.get(0).unwrap(),
-            SerializableParameter::Boolean(_)
-        );
-        matches!(parameters.get(1).unwrap(), SerializableParameter::Int(_));
-        matches!(parameters.get(2).unwrap(), SerializableParameter::String(_));
-        matches!(parameters.get(3).unwrap(), SerializableParameter::Blank);
+        assert!(matches!(parameters[0], SerializableParameter::Boolean(_)));
+        assert!(matches!(parameters[1], SerializableParameter::Int(_)));
+        assert!(matches!(parameters[2], SerializableParameter::String(_)));
+        assert!(matches!(parameters[3], SerializableParameter::Blank));
         assert_eq!(
             non_parameter_strings,
             vec![
@@ -140,7 +137,7 @@ mod tests {
 
         let ret = logic.parse_parameter("@{}".to_string());
         assert!(ret.is_ok());
-        matches!(ret.unwrap(), SerializableParameter::Blank);
+        assert!(matches!(ret.unwrap(), SerializableParameter::Blank));
     }
 
     #[test]
@@ -149,7 +146,7 @@ mod tests {
 
         let ret = logic.parse_parameter("@{int}".to_string());
         assert!(ret.is_ok());
-        matches!(ret.unwrap(), SerializableParameter::Int(_));
+        assert!(matches!(ret.unwrap(), SerializableParameter::Int(_)));
     }
 
     #[test]
@@ -158,7 +155,7 @@ mod tests {
 
         let ret = logic.parse_parameter("@{string}".to_string());
         assert!(ret.is_ok());
-        matches!(ret.unwrap(), SerializableParameter::String(_));
+        assert!(matches!(ret.unwrap(), SerializableParameter::String(_)));
     }
 
     #[test]
@@ -167,6 +164,6 @@ mod tests {
 
         let ret = logic.parse_parameter("@{boolean}".to_string());
         assert!(ret.is_ok());
-        matches!(ret.unwrap(), SerializableParameter::Boolean(_));
+        assert!(matches!(ret.unwrap(), SerializableParameter::Boolean(_)));
     }
 }

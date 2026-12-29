@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
-use super::{populator::RandomNumberGenerator, GenerateRandomValues, ParameterError};
+use super::{GenerateRandomValues, ParameterError, populator::RandomNumberGenerator};
 
 #[derive(Serialize, Deserialize, Debug, Default)]
 pub struct BooleanParameter {}

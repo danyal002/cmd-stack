@@ -1,16 +1,15 @@
 use crate::{
-    args::SearchArgs,
-    outputs::{format_output, spacing, Output},
-    utils::{none_if_empty, truncate_string},
     Cli,
+    args::SearchArgs,
+    outputs::{Output, format_output, spacing},
+    utils::{none_if_empty, truncate_string},
 };
 use cli_clipboard::{ClipboardContext, ClipboardProvider};
 use data::models::Command;
 use inquire::{InquireError, Select, Text};
 use itertools::interleave;
-use log::error;
 use logic::parameters::parser::SerializableParameter;
-use prettytable::{format, Cell, Row, Table};
+use prettytable::{Cell, Row, Table, format};
 use termion::terminal_size;
 use thiserror::Error;
 

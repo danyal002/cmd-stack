@@ -1,6 +1,6 @@
-use rand::{rngs::ThreadRng, Rng};
+use rand::{Rng, rngs::ThreadRng};
 
-use super::{parser::SerializableParameter, GenerateRandomValues, ParameterError};
+use super::{GenerateRandomValues, ParameterError, parser::SerializableParameter};
 use crate::Logic;
 
 pub trait RandomNumberGenerator {
@@ -69,11 +69,11 @@ impl Logic {
 #[cfg(test)]
 mod tests {
     use crate::{
-        parameters::{
-            boolean::BooleanParameter, int::IntParameter, parser::SerializableParameter,
-            string::StringParameter, RandomNumberGenerator,
-        },
         Logic,
+        parameters::{
+            RandomNumberGenerator, boolean::BooleanParameter, int::IntParameter,
+            parser::SerializableParameter, string::StringParameter,
+        },
     };
 
     pub struct MockRng {

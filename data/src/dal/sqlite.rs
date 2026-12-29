@@ -1,6 +1,6 @@
 use sea_query::{ColumnDef, Iden, SqliteQueryBuilder, Table};
-use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::SqlitePool;
+use sqlx::sqlite::SqliteConnectOptions;
 use std::fs;
 use std::str::FromStr;
 use thiserror::Error;

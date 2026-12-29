@@ -1,12 +1,11 @@
 use crate::{
+    Cli,
     args::SearchArgs,
     handlers::cli_prompter::{
-        check_search_args_exist, PromptUserForCommandSelectionError, SearchArgsUserInput,
+        PromptUserForCommandSelectionError, SearchArgsUserInput, check_search_args_exist,
     },
-    Cli,
 };
 use inquire::InquireError;
-use log::error;
 use logic::command::{SearchCommandArgs, SearchCommandError};
 use thiserror::Error;
 

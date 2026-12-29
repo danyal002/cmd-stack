@@ -1,6 +1,6 @@
 use data::models::InternalCommand;
 use lazy_static::lazy_static;
-use prettytable::{format, Attr, Cell, Row, Table};
+use prettytable::{Attr, Cell, Row, Table, format};
 use std::collections::HashMap;
 use std::fmt;
 use std::path::Path;
