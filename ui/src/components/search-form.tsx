@@ -1,5 +1,6 @@
 'use client';
 
+import { Kbd } from '@/components/ui/kbd';
 import { Input } from '@/components/ui/input';
 import { useShortcut } from '@/lib/shortcuts';
 import { useSearch } from '@/use-command';
@@ -44,9 +45,17 @@ export function SearchForm({}: SearchFormProps) {
           value={input}
           onChange={(e) => updateSearch(e.target.value)}
           placeholder="Search"
-          className="px-8"
+          className="peer px-8"
           onKeyDown={checkKeyDown}
         />
+        {!input && (
+          <Kbd
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 peer-focus:hidden"
+          >
+            ⌘ K
+          </Kbd>
+        )}
         {input && (
           <button
             type="button"
