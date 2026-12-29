@@ -25,3 +25,6 @@ dist-ssr
 
 build.sh
 .env
+
+dist-test
+test-results

@@ -39,3 +39,39 @@ jobs:
 
             - name: Test
               run: cargo test --workspace --exclude ui --verbose
+
+    test-gui:
+        # Uses the same web engine and keyboard shortcuts as the app
+        runs-on: macos-latest
+        defaults:
+            run:
+                working-directory: ui
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: yarn
+                  cache-dependency-path: ui/yarn.lock
+
+            - name: Install dependencies
+              run: yarn install --frozen-lockfile
+
+            - name: Types and formatter
+              run: yarn lint
+
+            - name: Install the test browser
+              run: yarn playwright install webkit
+
+            - name: Test
+              run: yarn test
+
+            - name: Upload the traces of failed tests
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: gui-test-results
+                  path: ui/test-results
