@@ -7,23 +7,27 @@ import { FilledCommand, isUserProvided } from '@/types/parameter';
 import {
   useCommand,
   useCommands,
+  useDeleteCommand,
   usePendingSelection,
+  useSelectNewCommand,
   useSetHasUnsavedChanges,
   useSettings,
 } from '@/use-command';
 import { invoke } from '@tauri-apps/api/core';
 import { RefreshCwIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { DiscardDialog } from '../discard-dialog';
 import { ScrollArea } from '../ui/scroll-area';
 import { Welcome } from '../welcome';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { CommandBox, CommandTab } from './command-box';
 import { CommandDetails } from './command-details';
+import { CommandMenu } from './command-menu';
 import { parameterInputId, ParamViewer } from './param-viewer';
 import { useFilledCommand } from './use-filled-command';
 
 const SAVE_ERROR = 'Your changes could not be saved';
+const DUPLICATE_ERROR = 'The command could not be duplicated';
 
 export function CommandDisplay({ command }: { command: Command | null }) {
   if (!command) return <Welcome />;
@@ -36,6 +40,9 @@ function SelectedCommand({ command }: { command: Command }) {
   const [, selectCommand] = useCommand();
   const [pendingSelection, setPendingSelection] = usePendingSelection();
   const setHasUnsavedChanges = useSetHasUnsavedChanges();
+  const selectNewCommand = useSelectNewCommand();
+  const deleteCommand = useDeleteCommand();
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
   const [tab, setTab] = useState<CommandTab>('filled');
 
@@ -147,6 +154,36 @@ function SelectedCommand({ command }: { command: Command }) {
     onSaveDraft({ keepEditing: e.key === 's' });
   }
 
+  async function onDuplicate() {
+    // Include any changes which are still being saved
+    await saves.queue;
+    const { name, command, tag, note } = saves.confirmed;
+    try {
+      const id = await invoke<Command['id']>('add_command', {
+        command: {
+          name: name && `${name} copy`,
+          command,
+          tag,
+          note,
+          favourite: false,
+        },
+      });
+      clearError(DUPLICATE_ERROR);
+      startTransition(() => {
+        refreshCommands();
+        selectNewCommand(id);
+      });
+    } catch (error) {
+      showError(DUPLICATE_ERROR, error);
+    }
+  }
+
+  async function onDelete() {
+    setIsConfirmingDelete(false);
+    await saves.queue;
+    deleteCommand(command.id);
+  }
+
   function onDiscard() {
     selectCommand({ selected: pendingSelection });
     setPendingSelection(null);
@@ -164,8 +201,25 @@ function SelectedCommand({ command }: { command: Command }) {
         onCancel={() => setPendingSelection(null)}
         onDiscard={onDiscard}
       />
+      {/* Deleting can be undone, but that does not include changes which were not saved */}
+      <DiscardDialog
+        open={isConfirmingDelete}
+        onCancel={() => setIsConfirmingDelete(false)}
+        onDiscard={onDelete}
+      />
       <div onKeyDownCapture={onKeyDown} className="flex h-screen flex-col">
-        <CommandDetails command={saved} onSave={save} />
+        <CommandDetails
+          command={saved}
+          onSave={save}
+          menu={
+            <CommandMenu
+              onDuplicate={onDuplicate}
+              onDelete={() =>
+                hasUnsavedChanges ? setIsConfirmingDelete(true) : onDelete()
+              }
+            />
+          }
+        />
         <Separator />
         <ScrollArea className="flex-1">
           <div className="space-y-4 p-4">

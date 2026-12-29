@@ -5,6 +5,12 @@ export interface Notification {
   type: 'error' | 'notice';
   title: string;
   description?: string;
+  action?: NotificationAction;
+}
+
+interface NotificationAction {
+  label: string;
+  onClick: () => void;
 }
 
 export const SETTINGS_ERROR = 'Your settings could not be saved';
@@ -21,9 +27,9 @@ export function useNotifications() {
 
 function show(notification: Omit<Notification, 'id'>) {
   store.set(notificationsAtom, (current) => [
-    // Do not repeat the same problem if the user tries again
+    // Do not repeat the same problem if the user tries again. Each action is different though
     ...current
-      .filter(({ title }) => title !== notification.title)
+      .filter(({ title, action }) => action || title !== notification.title)
       .slice(1 - MAX_NOTIFICATIONS),
     { ...notification, id: nextId++ },
   ]);
@@ -49,6 +55,10 @@ export function clearError(title: string) {
 }
 
 /** Shows something which the user cannot already see for a few seconds */
-export function showNotice(title: string, description?: string) {
-  show({ type: 'notice', title, description });
+export function showNotice(
+  title: string,
+  description?: string,
+  action?: NotificationAction,
+) {
+  show({ type: 'notice', title, description, action });
 }

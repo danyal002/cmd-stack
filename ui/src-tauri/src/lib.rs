@@ -87,6 +87,22 @@ impl From<&Command> for DisplayCommand {
     }
 }
 
+impl From<DisplayCommand> for Command {
+    fn from(c: DisplayCommand) -> Self {
+        Command {
+            id: c.id,
+            last_used: c.last_used,
+            internal_command: InternalCommand {
+                name: c.name,
+                command: c.command,
+                tag: c.tag,
+                note: c.note,
+                favourite: c.favourite,
+            },
+        }
+    }
+}
+
 #[tauri::command]
 fn list_commands(state: State<Ui>) -> Result<Vec<DisplayCommand>, UiError> {
     if let Ok(logic) = state.logic.write() {
@@ -125,9 +141,17 @@ pub struct DeleteCommand {
 }
 
 #[tauri::command]
-fn delete_command(command: DeleteCommand, state: State<Ui>) -> Result<(), UiError> {
+fn delete_command(command: DeleteCommand, state: State<Ui>) -> Result<DisplayCommand, UiError> {
     if let Ok(logic) = state.logic.write() {
-        return Ok(logic.delete_command(command.id)?);
+        return Ok((&logic.delete_command(command.id)?).into());
+    }
+    Err(UiError::Race)
+}
+
+#[tauri::command]
+fn restore_command(command: DisplayCommand, state: State<Ui>) -> Result<(), UiError> {
+    if let Ok(logic) = state.logic.write() {
+        return Ok(logic.restore_command(command.into())?);
     }
     Err(UiError::Race)
 }
@@ -361,6 +385,7 @@ pub fn run() {
             list_commands,
             add_command,
             delete_command,
+            restore_command,
             generate_parameters,
             replace_parameters,
             parse_parameters,

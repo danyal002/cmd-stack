@@ -7,6 +7,8 @@ import * as Toast from '@radix-ui/react-toast';
 import { CircleAlert, Info, X } from 'lucide-react';
 
 const ANIMATION_MS = 150;
+/** Allows more time to decide */
+const ACTION_DURATION_MS = 10_000;
 
 export function Notifications() {
   const notifications = useNotifications();
@@ -21,12 +23,18 @@ export function Notifications() {
   );
 }
 
-function NotificationItem({ id, type, title, description }: Notification) {
+function NotificationItem({
+  id,
+  type,
+  title,
+  description,
+  action,
+}: Notification) {
   const isError = type === 'error';
   return (
     <Toast.Root
       type={isError ? 'foreground' : 'background'}
-      duration={isError ? Infinity : undefined}
+      duration={isError ? Infinity : action ? ACTION_DURATION_MS : undefined}
       onOpenChange={(open) => {
         // Wait for the closing animation
         if (!open) setTimeout(() => removeNotification(id), ANIMATION_MS);
@@ -46,6 +54,15 @@ function NotificationItem({ id, type, title, description }: Notification) {
           </Toast.Description>
         )}
       </div>
+      {action && (
+        <Toast.Action
+          altText={action.label}
+          onClick={action.onClick}
+          className="ml-2 shrink-0 cursor-pointer self-center rounded-sm border px-2 py-1 text-xs font-medium hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden"
+        >
+          {action.label}
+        </Toast.Action>
+      )}
       <Toast.Close className="shrink-0 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
         <X className="size-4" />
         <span className="sr-only">Close</span>
