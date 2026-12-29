@@ -51,11 +51,11 @@ jobs:
                   CERT_INFO=$(security find-identity -v -p codesigning build.keychain | grep "Developer ID Application")
                   CERT_ID=$(echo "$CERT_INFO" | awk -F'"' '{print $2}')
                   echo "Using CLI certificate: $CERT_ID"
-                  echo "::set-output name=cert_id::$CERT_ID"
+                  echo "cert_id=$CERT_ID" >> $GITHUB_OUTPUT
 
             - name: Build CLI Binary for ${{ matrix.cli_target }}
               run: |
-                  cargo build --release --target ${{ matrix.cli_target }}
+                  cargo build --locked --release --target ${{ matrix.cli_target }}
                   cp ../target/${{ matrix.cli_target }}/release/cmdstack ./cmdstack
 
             - name: Code Sign CLI Binary
@@ -104,7 +104,7 @@ jobs:
                   targets: "aarch64-apple-darwin,x86_64-apple-darwin"
 
             - name: Install Frontend Dependencies
-              run: yarn install
+              run: yarn install --frozen-lockfile
 
             - name: Import Apple Developer Certificate for UI
               env:
