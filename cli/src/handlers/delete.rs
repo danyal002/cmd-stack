@@ -45,6 +45,7 @@ impl Cli {
         }
 
         let selected_command = self.prompt_user_for_command_selection(search_results)?;
-        Ok(self.logic.delete_command(selected_command.id)?)
+        self.logic.delete_command(selected_command.id)?;
+        Ok(())
     }
 }

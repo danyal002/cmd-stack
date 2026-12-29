@@ -164,11 +164,15 @@ impl Logic {
     }
 
     #[tokio::main]
-    /// Handles deleting a command
-    pub async fn delete_command(&self, command_id: i64) -> Result<(), DeleteCommandError> {
-        self.dal.delete_command(command_id).await?;
+    /// Handles deleting a command, and returns it so that it can be restored
+    pub async fn delete_command(&self, command_id: i64) -> Result<Command, DeleteCommandError> {
+        Ok(self.dal.delete_command(command_id).await?)
+    }
 
-        Ok(())
+    #[tokio::main]
+    /// Handles restoring a deleted command, exactly as it was
+    pub async fn restore_command(&self, command: Command) -> Result<(), AddCommandError> {
+        Ok(self.dal.restore_command(command).await?)
     }
 
     /// Handles the generation of parameters for a command
@@ -717,6 +721,42 @@ mod tests {
             logic.index_parameters_for_display("@{a=1} @{} @{a} @{id=uuid} @{b}");
         assert_eq!(params, vec!["@{a=1}", "@{1}", "@{a}", "@{2: b}"]);
         assert_eq!(other_strs, vec!["", " ", " ", " @{id=uuid} ", ""]);
+    }
+
+    #[test]
+    fn test_restore_deleted_command() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("test.sqlite");
+        let dal = SqliteDal::new_with_custom_path(path.to_string_lossy().into_owned()).unwrap();
+        let logic = Logic::new(dal).unwrap();
+
+        let add = |command: &str| {
+            let command = InternalCommand {
+                name: Some("Name".to_string()),
+                command: command.to_string(),
+                tag: Some("a/b".to_string()),
+                note: Some("one\ntwo".to_string()),
+                favourite: true,
+            };
+            logic.add_command(command).unwrap()
+        };
+        let id = add("first");
+        let before = logic.list_commands(false, false).unwrap();
+
+        let deleted = logic.delete_command(id).unwrap();
+        assert!(logic.list_commands(false, false).unwrap().is_empty());
+        // The ID is not used by commands which are added in the meantime
+        let other_id = add("second");
+        assert_ne!(id, other_id);
+
+        logic.restore_command(deleted.clone()).unwrap();
+        logic.delete_command(other_id).unwrap();
+        let after = logic.list_commands(false, false).unwrap();
+        assert_eq!(format!("{before:?}"), format!("{after:?}"));
+
+        // Restoring twice does not add another one
+        assert!(logic.restore_command(deleted).is_err());
+        assert_eq!(logic.list_commands(false, false).unwrap().len(), 1);
     }
 
     #[test]

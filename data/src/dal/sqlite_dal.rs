@@ -15,6 +15,20 @@ pub struct SqliteDal {
     pub(crate) sqlite_conn: sqlite::SqliteConnectionPool,
 }
 
+fn command_from_row(row: SqliteRow) -> Command {
+    Command {
+        internal_command: InternalCommand {
+            name: row.get("name"),
+            command: row.get("command"),
+            tag: row.get("tag"),
+            note: row.get("note"),
+            favourite: row.get("favourite"),
+        },
+        id: row.get("id"),
+        last_used: row.get("last_used"),
+    }
+}
+
 impl SqliteDal {
     /// Connects to the database at the default location
     #[tokio::main]
@@ -98,20 +112,7 @@ impl SqliteDal {
             .await
             .map_err(SelectAllCommandsError::Query)?;
 
-        let commands: Vec<Command> = rows
-            .into_iter()
-            .map(|row| Command {
-                internal_command: InternalCommand {
-                    name: row.get("name"),
-                    command: row.get("command"),
-                    tag: row.get("tag"),
-                    note: row.get("note"),
-                    favourite: row.get("favourite"),
-                },
-                id: row.get("id"),
-                last_used: row.get("last_used"),
-            })
-            .collect();
+        let commands: Vec<Command> = rows.into_iter().map(command_from_row).collect();
 
         Ok(commands)
     }
@@ -226,21 +227,55 @@ impl SqliteDal {
         Ok(())
     }
 
-    pub async fn delete_command(&self, command_id: i64) -> Result<(), DeleteCommandError> {
+    /// Deletes a command and returns what was deleted, so that it can be restored
+    pub async fn delete_command(&self, command_id: i64) -> Result<Command, DeleteCommandError> {
         let query = Query::delete()
             .from_table(sqlite::Command::Table)
             .and_where(Expr::col(sqlite::Command::Id).eq(command_id))
+            .returning_all()
             .to_string(SqliteQueryBuilder);
 
-        let result = self
-            .execute_query(query)
+        self.read_rows(query)
             .await
-            .map_err(DeleteCommandError::Query)?;
+            .map_err(DeleteCommandError::Query)?
+            .into_iter()
+            .next()
+            .map(command_from_row)
+            .ok_or(DeleteCommandError::NoRowsAffected)
+    }
 
-        if result.rows_affected() == 0 {
-            return Err(DeleteCommandError::NoRowsAffected);
-        }
+    /// Inserts a command which was deleted, with its previous ID and last used time
+    pub async fn restore_command(&self, command: Command) -> Result<(), InsertCommandError> {
+        let Command {
+            id,
+            last_used,
+            internal_command: command,
+        } = command;
+        let query = Query::insert()
+            .into_table(sqlite::Command::Table)
+            .columns([
+                sqlite::Command::Id,
+                sqlite::Command::Name,
+                sqlite::Command::Command,
+                sqlite::Command::Tag,
+                sqlite::Command::Note,
+                sqlite::Command::Favourite,
+                sqlite::Command::LastUsed,
+            ])
+            .values_panic([
+                id.into(),
+                command.name.into(),
+                command.command.into(),
+                command.tag.into(),
+                command.note.into(),
+                command.favourite.into(),
+                last_used.into(),
+            ])
+            .to_string(SqliteQueryBuilder);
 
+        self.execute_query(query)
+            .await
+            .map_err(InsertCommandError::Query)?;
         Ok(())
     }
 

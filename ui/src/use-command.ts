@@ -1,4 +1,5 @@
-import { showNotice } from '@/lib/notifications';
+import { clearError, showError, showNotice } from '@/lib/notifications';
+import { summarizeCommand } from '@/lib/utils';
 import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { atomWithRefresh } from 'jotai/utils';
 import { invoke } from '@tauri-apps/api/core';
@@ -49,6 +50,48 @@ const selectNewCommandAtom = atom(null, (get, set, id: Command['id']) => {
     set(configAtom, { selected: id });
   }
 });
+
+const DELETE_ERROR = 'The command could not be deleted';
+const RESTORE_ERROR = 'The command could not be restored';
+
+/** Deletes a command, and lets the user undo it for a few seconds */
+const deleteCommandAtom = atom(null, async (get, set, id: Command['id']) => {
+  let deleted: Command;
+  try {
+    deleted = await invoke<Command>('delete_command', { command: { id } });
+  } catch (error) {
+    showError(DELETE_ERROR, error);
+    return;
+  }
+  clearError(DELETE_ERROR);
+  startTransition(() => {
+    set(allCommandsAtom);
+    if (get(configAtom).selected === id) set(configAtom, { selected: null });
+  });
+
+  async function onUndo() {
+    try {
+      await invoke('restore_command', { command: deleted });
+    } catch (error) {
+      showError(RESTORE_ERROR, error);
+      return;
+    }
+    startTransition(() => {
+      set(allCommandsAtom);
+      // Do not interrupt the user if they are editing another command by now
+      if (!get(hasUnsavedChangesAtom)) set(configAtom, { selected: id });
+    });
+  }
+  showNotice(
+    'Command deleted',
+    deleted.name || summarizeCommand(deleted.command).slice(0, 80),
+    { label: 'Undo', onClick: onUndo },
+  );
+});
+
+export function useDeleteCommand() {
+  return useSetAtom(deleteCommandAtom);
+}
 
 export function useSelectNewCommand() {
   return useSetAtom(selectNewCommandAtom);

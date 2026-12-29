@@ -2,7 +2,6 @@ import { Command } from '@/types/command';
 import { useTags } from '@/use-command';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Fragment } from 'react';
-import { RemoveDialog } from '../remove-dialog';
 import { Badge } from '../ui/badge';
 import { EditableText } from '../ui/editable-text';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
@@ -10,9 +9,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 interface CommandDetailsProps {
   command: Command;
   onSave: (changes: Partial<Command>) => void;
+  menu: React.ReactNode;
 }
 
-export function CommandDetails({ command, onSave }: CommandDetailsProps) {
+export function CommandDetails({ command, onSave, menu }: CommandDetailsProps) {
   const tags = useTags();
 
   return (
@@ -72,7 +72,7 @@ export function CommandDetails({ command, onSave }: CommandDetailsProps) {
           )}
         </div>
       </div>
-      <RemoveDialog command={command} />
+      {menu}
     </div>
   );
 }
