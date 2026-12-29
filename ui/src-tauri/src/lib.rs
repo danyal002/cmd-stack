@@ -28,7 +28,7 @@ pub struct Ui {
 pub enum UiError {
     #[error("Failed to initialize logic")]
     LogicInit(#[from] LogicInitError),
-    #[error("Failed to parse parameters")]
+    #[error(transparent)]
     Parse(#[from] ParameterError),
     #[error("Failed to delete command")]
     DeleteCommand(#[from] DeleteCommandError),

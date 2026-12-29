@@ -1,90 +1,165 @@
 import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { FilledCommand, Parameter } from '@/types/parameter';
-import { useState } from 'react';
+import { WandSparkles } from 'lucide-react';
+import { RefObject } from 'react';
 import { CodeBar } from '../editor/code-bar';
+import { ScriptEditor, ScriptEditorHandle } from '../editor/script-editor';
 import { ScriptViewer } from '../editor/script-viewer';
+import { Button } from '../ui/button';
 import { CommandActions } from './command-actions';
+
+export type CommandTab = 'filled' | 'edit';
 
 interface CommandBoxProps {
   command: Command;
+  tab: CommandTab;
+  onChangeTab: (tab: CommandTab) => void;
+
+  /** The text being edited, which may not be saved yet */
+  draft: string;
+  onChangeDraft: (draft: string) => void;
+  hasUnsavedChanges: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+  editorRef: RefObject<ScriptEditorHandle | null>;
+
   filled: FilledCommand;
-  /** Called when a single command is changed before running it. Scripts cannot be changed */
-  onChange: (text: string) => void;
+  /** Called when a single command is changed before running it, without saving the change */
+  onChangeFilled: (text: string) => void;
+  /** Why the parameters cannot be filled in */
+  problem: string | null;
   parameters: Parameter[];
   activeParameter: number | null;
   onClickParameter: (parameter: number) => void;
 }
 
-/** Shows a command, and the actions to use it */
+/** Shows a command, and the actions to edit and use it */
 export function CommandBox({
   command,
+  tab,
+  onChangeTab,
+  draft,
+  onChangeDraft,
+  hasUnsavedChanges,
+  onSave,
+  onCancel,
+  editorRef,
   filled,
-  onChange,
+  onChangeFilled,
+  problem,
   parameters,
   activeParameter,
   onClickParameter,
 }: CommandBoxProps) {
-  const [showOriginal, setShowOriginal] = useState(false);
-  const isEditable = !isScript(command.command);
-
   return (
     <div className="script-editor">
       <CodeBar>
-        {parameters.length > 0 ? (
-          <div className="flex rounded-md bg-muted p-0.5 text-xs">
-            <ToggleButton
-              isActive={!showOriginal}
-              onClick={() => setShowOriginal(false)}
+        <div className="flex rounded-md bg-muted p-0.5 text-xs">
+          <TabButton
+            isActive={tab === 'filled'}
+            onClick={() => onChangeTab('filled')}
+          >
+            {parameters.length > 0 ? 'Filled in' : 'View'}
+          </TabButton>
+          <TabButton
+            isActive={tab === 'edit'}
+            onClick={() => onChangeTab('edit')}
+          >
+            Edit
+            {hasUnsavedChanges && (
+              <>
+                <span
+                  aria-hidden
+                  className="ml-1.5 inline-block size-1.5 rounded-full bg-current align-middle"
+                />
+                <span className="sr-only"> (unsaved changes)</span>
+              </>
+            )}
+          </TabButton>
+        </div>
+        <div className="flex items-center gap-1">
+          {tab === 'edit' && isScript(draft) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => editorRef.current?.format()}
             >
-              Filled in
-            </ToggleButton>
-            <ToggleButton
-              isActive={showOriginal}
-              onClick={() => setShowOriginal(true)}
-            >
-              Original
-            </ToggleButton>
-          </div>
-        ) : (
-          <span className="px-1 text-xs font-medium text-muted-foreground">
-            {isEditable ? 'Command' : 'Script'}
-          </span>
-        )}
-        <CommandActions command={command} generatedCommand={filled.command} />
+              <WandSparkles />
+              <span className="sr-only @lg:not-sr-only">Format</span>
+            </Button>
+          )}
+          {hasUnsavedChanges ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onCancel}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onSave}
+                disabled={!draft.trim()}
+              >
+                Save
+              </Button>
+            </>
+          ) : (
+            <CommandActions
+              command={command}
+              generatedCommand={filled.command}
+            />
+          )}
+        </div>
       </CodeBar>
-      {showOriginal ? (
-        <ScriptViewer
-          key="original"
-          label="Original command"
-          script={command.command}
-          parameters={parameters}
-          className="[&_.cm-editor]:max-h-[45vh]"
-        />
-      ) : (
-        <ScriptViewer
-          key="filled"
-          label="Command to run"
-          script={filled.command}
-          values={filled.values}
-          parameters={parameters}
-          activeParameter={activeParameter}
-          onClickParameter={onClickParameter}
-          onChange={isEditable ? onChange : undefined}
-          className="[&_.cm-editor]:max-h-[45vh]"
-        />
-      )}
+      {/* Kept while hidden, so that the cursor and undo history are not lost */}
+      <ScriptEditor
+        ref={editorRef}
+        label="Command"
+        value={draft}
+        onChange={onChangeDraft}
+        isEmbedded
+        className={cn(
+          '[&_.cm-editor]:max-h-[45vh]',
+          tab !== 'edit' && 'hidden',
+        )}
+      />
+      {tab === 'filled' &&
+        (problem ? (
+          <p className="px-3 py-2 text-sm text-muted-foreground">
+            Fix the parameter which is underlined in the Edit tab to see the
+            result. <span className="text-destructive">{problem}.</span>
+          </p>
+        ) : (
+          <ScriptViewer
+            label="Command to run"
+            script={filled.command}
+            values={filled.values}
+            parameters={parameters}
+            activeParameter={activeParameter}
+            onClickParameter={onClickParameter}
+            onChange={isScript(draft) ? undefined : onChangeFilled}
+            // Whether it can be changed is only applied when it is created
+            key={String(isScript(draft))}
+            className="[&_.cm-editor]:max-h-[45vh]"
+          />
+        ))}
     </div>
   );
 }
 
-interface ToggleButtonProps {
+interface TabButtonProps {
   isActive: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }
 
-function ToggleButton({ isActive, onClick, children }: ToggleButtonProps) {
+function TabButton({ isActive, onClick, children }: TabButtonProps) {
   return (
     <button
       type="button"
