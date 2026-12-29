@@ -15,6 +15,7 @@ use log4rs::config::runtime::ConfigErrors;
 use log4rs::config::{Appender, Config, Root};
 use logic::Logic;
 use outputs::{ErrorOutput, Output};
+use std::process::ExitCode;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -77,7 +78,7 @@ pub struct Cli {
     logic: Logic,
 }
 
-fn main() {
+fn main() -> ExitCode {
     let _ = initialize_logger().map_err(|e| {
         ErrorOutput::Logger.print();
         println!("{:?}", e);
@@ -99,6 +100,7 @@ fn main() {
 
     let args = CmdStackArgs::parse();
 
+    let mut exit_code = ExitCode::SUCCESS;
     match args.command {
         Command::Add(add_args) => match cli.handle_add_command(add_args) {
             Ok(_) => Output::AddCommandSuccess.print(),
@@ -108,6 +110,7 @@ fn main() {
                     _ => ErrorOutput::AddCommand.print(),
                 };
                 error!("Error occurred while adding command: {:?}", e);
+                exit_code = ExitCode::FAILURE;
             }
         },
         Command::Update(update_args) => match cli.handle_update_command(update_args) {
@@ -120,6 +123,7 @@ fn main() {
                     _ => ErrorOutput::UpdateCommand.print(),
                 };
                 error!("Error occurred while updating command: {:?}", e);
+                exit_code = ExitCode::FAILURE;
             }
         },
         Command::Delete(delete_args) => match cli.handle_delete_command(delete_args) {
@@ -132,6 +136,7 @@ fn main() {
                     _ => ErrorOutput::DeleteCommand.print(),
                 };
                 error!("Error occurred while deleting command: {:?}", e);
+                exit_code = ExitCode::FAILURE;
             }
         },
         Command::Search(search_args) => match cli.handle_search_command(search_args) {
@@ -144,6 +149,7 @@ fn main() {
                     _ => ErrorOutput::SearchCommand.print(),
                 };
                 error!("Error occurred while searching commands: {:?}", e);
+                exit_code = ExitCode::FAILURE;
             }
         },
         Command::Export(export_args) => match cli.handle_export_command(export_args) {
@@ -151,6 +157,7 @@ fn main() {
             Err(e) => {
                 ErrorOutput::Export.print();
                 error!("Error occurred while exporting commands: {:?}", e);
+                exit_code = ExitCode::FAILURE;
             }
         },
         Command::Import(import_args) => match cli.handle_import_command(import_args) {
@@ -158,6 +165,7 @@ fn main() {
             Err(e) => {
                 ErrorOutput::Import.print();
                 error!("Error occurred while importing commands: {:?}", e);
+                exit_code = ExitCode::FAILURE;
             }
         },
         Command::Config(config_args) => match cli.handle_config_command(config_args) {
@@ -165,7 +173,10 @@ fn main() {
             Err(e) => {
                 ErrorOutput::Config.print();
                 error!("Error occurred while updating config: {:?}", e);
+                exit_code = ExitCode::FAILURE;
             }
         },
     }
+
+    exit_code
 }
