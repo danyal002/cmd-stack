@@ -1,10 +1,9 @@
 import { cn } from '@/lib/utils';
-import { LucideIcon } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 interface SidebarItemProps extends React.ComponentProps<'button'> {
   title: string;
-  icon: LucideIcon;
+  icon: React.ComponentType<{ className?: string }>;
   count?: number;
   isActive?: boolean;
   isCollapsed: boolean;
@@ -30,7 +29,7 @@ export function SidebarItem({
         isCollapsed && 'justify-center px-0',
       )}
     >
-      <Icon className="size-4 shrink-0" />
+      <Icon className="size-[18px] shrink-0" />
       <span className={cn('truncate', isCollapsed && 'sr-only')}>{title}</span>
       {!isCollapsed && count !== undefined && <SidebarCount count={count} />}
     </button>

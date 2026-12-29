@@ -1,6 +1,7 @@
 import { isInPlace, Place } from '@/lib/place';
 import { Command } from '@/types/command';
-import { Inbox, Layers } from 'lucide-react';
+import { Inbox } from 'lucide-react';
+import { CmdStackIcon } from '../cmdStackIcon';
 import { SettingsDialog } from '../settings/settings-dialog';
 import { ScrollArea } from '../ui/scroll-area';
 import { Separator } from '../ui/separator';
@@ -32,7 +33,7 @@ export function Sidebar({
       <div className="space-y-0.5 p-2">
         <SidebarItem
           title="All"
-          icon={Layers}
+          icon={CmdStackIcon}
           count={count(ALL)}
           isActive={place.type === 'all'}
           isCollapsed={isCollapsed}
