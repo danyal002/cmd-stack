@@ -175,7 +175,16 @@ You can always find the latest release on our [Releases Page](https://github.com
 
 ### GUI Installation
 
-Installing the GUI is as simple opening the DMG and following the instructions to install.
+Open the DMG and drag CmdStack to your Applications folder.
+
+CmdStack is not notarized by Apple, so macOS blocks it the first time you open it. To allow it:
+
+1. Open CmdStack, and dismiss the warning.
+2. Go to **System Settings > Privacy & Security**, and click **Open Anyway** next to the message about CmdStack.
+
+Alternatively, run `xattr -dr com.apple.quarantine /Applications/CmdStack.app`.
+
+The first time you execute a command in the terminal from CmdStack, macOS asks for permission to control your terminal. You may be asked again after updating.
 
 ### CLI Installation
 
