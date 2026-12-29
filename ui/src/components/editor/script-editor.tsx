@@ -8,11 +8,18 @@ import {
   defaultKeymap,
   history,
   historyKeymap,
-  indentWithTab,
+  indentLess,
+  indentMore,
 } from '@codemirror/commands';
 import { bracketMatching } from '@codemirror/language';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
-import { Annotation, Compartment, EditorState, Text } from '@codemirror/state';
+import {
+  Annotation,
+  Compartment,
+  EditorState,
+  Text,
+  StateCommand,
+} from '@codemirror/state';
 import {
   drawSelection,
   EditorView,
@@ -25,6 +32,11 @@ import { useEffect, useImperativeHandle, useRef } from 'react';
 import { CodeBar } from './code-bar';
 import { parameters, selectionInTemplate } from './parameters';
 import { isPython, language, syntaxColours } from './syntax';
+
+/** For a single command, tab moves to the next field instead */
+function ifScript(command: StateCommand): StateCommand {
+  return (target) => target.state.doc.lines > 1 && command(target);
+}
 
 /** The parts which depend on the text */
 function dynamicExtensions(doc: Text) {
@@ -113,14 +125,22 @@ export function ScriptEditor({
         highlightSelectionMatches(),
         syntaxColours,
         EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ 'aria-label': label }),
+        EditorView.contentAttributes.of({
+          // Otherwise, dialogs skip the editor when using shift+tab
+          tabindex: '0',
+          'aria-label': label,
+        }),
         placeholderExtension(placeholder),
         keymap.of([
           ...closeBracketsKeymap,
           ...defaultKeymap,
           ...searchKeymap,
           ...historyKeymap,
-          indentWithTab,
+          {
+            key: 'Tab',
+            run: ifScript(indentMore),
+            shift: ifScript(indentLess),
+          },
         ]),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
