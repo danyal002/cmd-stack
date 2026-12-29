@@ -6,15 +6,7 @@ import {
   historyKeymap,
   indentWithTab,
 } from '@codemirror/commands';
-import { python } from '@codemirror/lang-python';
-import {
-  bracketMatching,
-  HighlightStyle,
-  indentUnit,
-  StreamLanguage,
-  syntaxHighlighting,
-} from '@codemirror/language';
-import { shell } from '@codemirror/legacy-modes/mode/shell';
+import { bracketMatching } from '@codemirror/language';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { Annotation, Compartment, EditorState, Text } from '@codemirror/state';
 import {
@@ -24,33 +16,16 @@ import {
   lineNumbers,
   placeholder as placeholderExtension,
 } from '@codemirror/view';
-import { tags } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
 import { parameters } from './parameters';
-
-const highlightStyle = HighlightStyle.define([
-  { tag: tags.comment, class: 'cm-syntax-comment' },
-  { tag: [tags.string, tags.special(tags.string)], class: 'cm-syntax-string' },
-  { tag: [tags.keyword, tags.operatorKeyword], class: 'cm-syntax-keyword' },
-  { tag: [tags.number, tags.bool, tags.null], class: 'cm-syntax-number' },
-  {
-    tag: [tags.standard(tags.name), tags.function(tags.variableName)],
-    class: 'cm-syntax-function',
-  },
-]);
-
-const shellLanguage = StreamLanguage.define(shell);
-
-function isPython(doc: Text): boolean {
-  return /^#!.*python/.test(doc.line(1).text);
-}
+import { isPython, language, syntaxColours } from './syntax';
 
 /** The parts which depend on the text */
 function dynamicExtensions(doc: Text) {
   return [
     // A single command does not need line numbers
     doc.lines > 1 ? lineNumbers() : [],
-    isPython(doc) ? [python(), indentUnit.of('    ')] : shellLanguage,
+    language(doc),
   ];
 }
 
@@ -95,7 +70,7 @@ export function ScriptEditor({
         bracketMatching(),
         closeBrackets(),
         highlightSelectionMatches(),
-        syntaxHighlighting(highlightStyle),
+        syntaxColours,
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': label }),
         placeholderExtension(placeholder),

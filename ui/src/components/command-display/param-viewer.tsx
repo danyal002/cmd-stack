@@ -1,4 +1,6 @@
 import { isUserProvided, Parameter, ParameterType } from '@/types/parameter';
+import { cn } from '@/lib/utils';
+import { parameterColour } from '../editor/script-viewer';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
 
@@ -29,6 +31,7 @@ export function ParamViewer({
               setBlankParam={setBlankParam}
               blankIndex={blankIndex}
               label={parameter.name ?? unnamedLabel(parameters, index)}
+              colour={parameterColour(parameters, index)}
               blankParamValue={blankParamValues[blankIndex]}
               defaultValue={
                 parameter.type === ParameterType.Default
@@ -42,6 +45,7 @@ export function ParamViewer({
             <Param
               key={index}
               parameter={parameter}
+              colour={parameterColour(parameters, index)}
               generatedValue={generatedValues[index] ?? ''}
             />
           );
@@ -64,14 +68,19 @@ function unnamedLabel(parameters: Parameter[], index: number): string {
 
 interface ParamProps {
   parameter: Parameter;
+  colour?: string;
   generatedValue: string;
 }
 
-function Param({ parameter, generatedValue }: ParamProps) {
+function Param({ parameter, colour, generatedValue }: ParamProps) {
   return (
     <div className="text-sm flex items-center">
       <Label className="font-normal w-[200px]">
-        {parameter.name && `${parameter.name}: `}
+        {parameter.name && (
+          <>
+            <ParamName name={parameter.name} colour={colour} />{' '}
+          </>
+        )}
         {parameter.type == ParameterType.Uuid ? 'UUID' : parameter.type}{' '}
         {(parameter.type == ParameterType.String ||
           parameter.type == ParameterType.Int) &&
@@ -84,9 +93,18 @@ function Param({ parameter, generatedValue }: ParamProps) {
   );
 }
 
+/** Named parameters have the same colour as in the script */
+function ParamName({ name, colour }: { name: string; colour?: string }) {
+  if (!colour) return name;
+  return (
+    <span className={cn('cm-parameter px-1.5 py-0.5', colour)}>{name}</span>
+  );
+}
+
 interface BlankParamProps {
   blankIndex: number;
   label: string;
+  colour?: string;
   blankParamValue: string;
   defaultValue?: string;
   setBlankParam: (index: number, value: string) => void;
@@ -95,6 +113,7 @@ interface BlankParamProps {
 function BlankParam({
   blankIndex,
   label,
+  colour,
   blankParamValue,
   defaultValue,
   setBlankParam,
@@ -106,7 +125,9 @@ function BlankParam({
 
   return (
     <div className="text-sm flex items-center">
-      <Label className="font-normal w-[200px]">{label}</Label>
+      <Label className="font-normal w-[200px]">
+        <ParamName name={label} colour={colour} />
+      </Label>
       <Input
         autoCapitalize="off"
         autoCorrect="off"

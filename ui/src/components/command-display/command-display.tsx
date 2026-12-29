@@ -1,9 +1,14 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
+import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
-import { isUserProvided, Parameter, ParameterType } from '@/types/parameter';
+import {
+  FilledCommand,
+  isUserProvided,
+  Parameter,
+  ParameterType,
+} from '@/types/parameter';
 import {
   useCommand,
   useCommands,
@@ -34,7 +39,8 @@ import { ScrollArea } from '../ui/scroll-area';
 import { Textarea } from '../ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { ParamViewer } from './param-viewer';
-import { UseCommandBox } from './use-command-box';
+import { CommandActions } from './command-actions';
+import { ScriptView } from './script-view';
 import { Input } from '../ui/input';
 
 interface CommandDisplayProps {
@@ -50,6 +56,15 @@ const FormSchema = z.object({
   note: z.string(),
   favourite: z.boolean(),
 });
+
+/** Constant, so that the script is only updated when it changes */
+const NO_PARAMETERS: Parameter[] = [];
+
+function fitToContent(textarea: HTMLTextAreaElement | null) {
+  if (!textarea) return;
+  textarea.style.height = '0px';
+  textarea.style.height = textarea.scrollHeight + 2 + 'px';
+}
 
 export function CommandDisplay({ command }: CommandDisplayProps) {
   const [editing, setEditing] = useState({
@@ -141,7 +156,10 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
   const [parameterRefreshNumber, setParameterRefreshNumber] =
     useState<number>(0);
 
-  const [generatedCommand, setGeneratedCommand] = useState<string>('');
+  const [filledCommand, setFilledCommand] = useState<FilledCommand>({
+    command: '',
+    values: [],
+  });
   // Null until the command has been parsed
   const [parameters, setParameters] = useState<Parameter[] | null>(null);
   const [generatedValues, setGeneratedValues] = useState<string[]>([]);
@@ -206,14 +224,11 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
         return p.type === ParameterType.Default ? value || p.data.value : value;
       });
 
-      invoke<string>('replace_parameters', {
+      invoke<FilledCommand>('replace_parameters', {
         command: command.command,
         paramValues: paramValues,
       })
-        .then((res) => {
-          let generatedCommand = res;
-          setGeneratedCommand(generatedCommand);
-        })
+        .then(setFilledCommand)
         .catch((error) => console.error(error));
     }
   }, [generatedValues, blankParamValues]);
@@ -414,21 +429,17 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
                       )}
                     />
                   ) : (
-                    command.name && (
-                      <h2 className="mb-3 text-lg font-semibold break-words">
-                        {command.name}
-                      </h2>
-                    )
-                  )}
-                  {!editing.command && (
-                    <UseCommandBox
-                      command={generatedCommand}
-                      commandId={command.id}
-                      name={command.name}
-                      onChangeCommand={(e) =>
-                        setGeneratedCommand(e.target.value)
-                      }
-                    />
+                    <div className="@container mb-3">
+                      <div className="flex items-center gap-2">
+                        <h2 className="min-w-0 flex-1 text-lg font-semibold break-words">
+                          {command.name}
+                        </h2>
+                        <CommandActions
+                          command={command}
+                          generatedCommand={filledCommand.command}
+                        />
+                      </div>
+                    </div>
                   )}
                   {editing.command ? (
                     <FormField
@@ -450,18 +461,30 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
                       )}
                     />
                   ) : (
-                    <Textarea
-                      className="min-h-0 py-[7px] font-robotomono resize-none border-none shadow-none disabled:cursor-auto"
-                      ref={(textarea) => {
-                        if (textarea) {
-                          textarea.style.height = '0px';
-                          textarea.style.height =
-                            textarea.scrollHeight + 2 + 'px';
-                        }
-                      }}
-                      value={indexedCommand}
-                      disabled
-                    />
+                    !isScript(command.command) && (
+                      <>
+                        <Textarea
+                          aria-label="Command to run"
+                          className="min-h-0 max-h-[76px] py-[7px] bg-accent font-robotomono shadow-sm resize-none"
+                          ref={fitToContent}
+                          value={filledCommand.command}
+                          onChange={(e) =>
+                            setFilledCommand({
+                              command: e.target.value,
+                              values: [],
+                            })
+                          }
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                        />
+                        <Textarea
+                          className="min-h-0 py-[7px] font-robotomono resize-none border-none shadow-none disabled:cursor-auto"
+                          ref={fitToContent}
+                          value={indexedCommand}
+                          disabled
+                        />
+                      </>
+                    )
                   )}
                 </div>
                 <ScrollArea className="flex-1">
@@ -499,6 +522,13 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
                           />
                         </>
                       )}
+                    {!editing.command && isScript(command.command) && (
+                      <ScriptView
+                        script={command.command}
+                        filled={filledCommand}
+                        parameters={parameters ?? NO_PARAMETERS}
+                      />
+                    )}
                     <FormField
                       control={form.control}
                       name="note"
@@ -518,11 +548,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
                                   ref={(textarea) => {
                                     fieldRef(textarea);
                                     noteRef.current = textarea;
-                                    if (textarea) {
-                                      textarea.style.height = '0px';
-                                      textarea.style.height =
-                                        textarea.scrollHeight + 2 + 'px';
-                                    }
+                                    fitToContent(textarea);
                                   }}
                                   disabled={!editing.note}
                                   {...rest}

@@ -11,6 +11,7 @@ use std::{
     process::{Command, Stdio},
     time::Duration,
 };
+use tempfile::TempDir;
 
 const DIR_PREFIX: &str = "cmdstack-script-";
 // These start with a dot so that they are never the same as the name of the script
@@ -23,20 +24,13 @@ const LEFTOVER_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 ///
 /// The name is used for the file, so that the user can recognize it in the terminal.
 pub fn prepare_script(script: &str, name: Option<&str>) -> io::Result<PathBuf> {
-    remove_leftovers(&std::env::temp_dir(), LEFTOVER_AGE);
-
-    // The script may contain sensitive values, so only the current user can access the directory
-    let dir = tempfile::Builder::new()
-        .prefix(DIR_PREFIX)
-        .permissions(fs::Permissions::from_mode(0o700))
-        .tempdir()?;
+    let dir = create_dir()?;
     let file_name = file_name(name.unwrap_or_default());
+    let script = normalize(script);
 
     let script_dir = dir.path().join(SCRIPT_DIR);
     fs::create_dir(&script_dir)?;
     let script_path = script_dir.join(&file_name);
-    // The interpreter line is only valid at the start of the file, and without a carriage return
-    let script = script.trim().replace("\r\n", "\n") + "\n";
     write_executable(&script_path, &script)?;
 
     let launcher_path = dir.path().join(&file_name);
@@ -71,9 +65,43 @@ exit $?
     Ok(launcher_path)
 }
 
+/// Writes a script to a private temporary directory, and returns the path to use with `source`.
+///
+/// The script runs in the user's own shell, so that it can change the directory and variables.
+pub fn prepare_sourced_script(script: &str, name: Option<&str>) -> io::Result<PathBuf> {
+    let dir = create_dir()?;
+    let path = dir.path().join(file_name(name.unwrap_or_default()));
+
+    // The script deletes itself first, since nothing runs after it if it exits or is interrupted.
+    // The shell can still read the file, as it is already open. This is on the first line to keep
+    // the line numbers in errors correct.
+    let script = normalize(script);
+    let separator = if script.starts_with('#') { " " } else { "; " };
+    let delete = format!("command rm -rf {}", quote(dir.path()));
+    write_executable(&path, &format!("{delete}{separator}{script}"))?;
+
+    let _ = dir.keep();
+    Ok(path)
+}
+
+fn create_dir() -> io::Result<TempDir> {
+    remove_leftovers(&std::env::temp_dir(), LEFTOVER_AGE);
+
+    // The script may contain sensitive values, so only the current user can access the directory
+    tempfile::Builder::new()
+        .prefix(DIR_PREFIX)
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir()
+}
+
+/// The interpreter line is only valid at the start of the file, and without a carriage return
+fn normalize(script: &str) -> String {
+    script.trim().replace("\r\n", "\n") + "\n"
+}
+
 /// Deletes a script which was prepared, but could not be run
-pub fn discard_script(launcher: &Path) {
-    if let Some(dir) = launcher.parent() {
+pub fn discard_script(path: &Path) {
+    if let Some(dir) = path.parent() {
         let _ = fs::remove_dir_all(dir);
     }
 }
@@ -208,6 +236,36 @@ mod tests {
         let python = "\n#!/usr/bin/env python3\r\nimport sys\r\nprint(1 + 1)\r\nsys.exit(3)";
         let output = run(python);
         assert_eq!(output.stdout, b"2\n");
+        assert_eq!(output.status.code(), Some(3));
+    }
+
+    #[test]
+    fn test_sourced_script() {
+        let _lock = lock();
+        let source = |script: &str, after: &str| {
+            let path = prepare_sourced_script(script, Some("it's")).unwrap();
+            // An alias must not prevent the script from being deleted
+            let command = format!(
+                "shopt -s expand_aliases\nalias rm=false\nsource {}\n{after}",
+                quote(&path)
+            );
+            let output = Command::new("bash").args(["-c", &command]).output();
+            assert!(!dir_of(&path).exists(), "{script}");
+            output.unwrap()
+        };
+
+        // Changes to the shell are kept
+        let output = source("#!/bin/bash\ncd /usr\nexport A='b c'", "echo \"$PWD $A\"");
+        assert_eq!(output.stdout, b"/usr b c\n");
+        let output = source("A=1; B=2\nC=3", "echo $A$B$C");
+        assert_eq!(output.stdout, b"123\n");
+
+        // Line numbers are not affected
+        let output = source("echo $LINENO\necho $LINENO", "");
+        assert_eq!(output.stdout, b"1\n2\n");
+
+        let output = source("echo a\nexit 3", "echo not reached");
+        assert_eq!(output.stdout, b"a\n");
         assert_eq!(output.status.code(), Some(3));
     }
 
