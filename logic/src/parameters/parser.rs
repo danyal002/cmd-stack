@@ -1,11 +1,16 @@
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
 use super::{
-    FromStrWithConfig, GenerateRandomValues, ParameterError, blank::BlankParameter,
-    boolean::BooleanParameter, default::DefaultParameter, int::IntParameter,
-    populator::RandomNumberGenerator, string::StringParameter, uuid::UuidParameter,
+    FromStrWithConfig, GenerateRandomValues, ParameterError,
+    blank::BlankParameter,
+    boolean::BooleanParameter,
+    default::DefaultParameter,
+    int::IntParameter,
+    populator::RandomNumberGenerator,
+    string::StringParameter,
+    tokenizer::{Token, tokenize},
+    uuid::UuidParameter,
 };
 use crate::Logic;
 
@@ -45,27 +50,20 @@ impl Logic {
         &self,
         command: String,
     ) -> Result<(Vec<String>, Vec<SerializableParameter>), ParameterError> {
-        let regex_string = r"\@\{(?P<param>([^}]*))\}";
-        let re = Regex::new(regex_string)
-            .map_err(|e| ParameterError::InvalidRegex(regex_string.to_string(), e.to_string()))?;
-
         let mut parameters = Vec::new();
         let mut non_parameter_strs = Vec::new();
-        let mut last_end = 0;
+        let mut text = String::new();
 
-        for mat in re.find_iter(&command) {
-            let param = self.parse_parameter(mat.as_str().to_owned())?;
-            parameters.push(param);
-
-            non_parameter_strs.push(command[last_end..mat.start()].to_string());
-            last_end = mat.end();
+        for token in tokenize(&command) {
+            match token {
+                Token::Text(s) | Token::Escaped(s) => text.push_str(s),
+                Token::Parameter(s) => {
+                    parameters.push(self.parse_parameter(s.to_owned())?);
+                    non_parameter_strs.push(std::mem::take(&mut text));
+                }
+            }
         }
-
-        if last_end < command.len() {
-            non_parameter_strs.push(command[last_end..].to_string());
-        } else {
-            non_parameter_strs.push("".to_string());
-        }
+        non_parameter_strs.push(text);
 
         // There should be a parameter for each "gap" between strings
         assert_eq!(non_parameter_strs.len() - 1, parameters.len());

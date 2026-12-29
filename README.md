@@ -35,6 +35,14 @@ For blank parameters, you will be asked for input when selecting a command. The 
 
 For default parameters, you will also be asked for input, but you can leave it empty to use the default value. The parameter type names (`string`, `int`, `bool` and `uuid`), as well as `boolean`, are reserved and cannot be used as default values. A default value cannot contain `}`.
 
+If your command contains `@{...}` that is not a parameter, such as a git ref, wrap the word in backticks. The backticks are removed from the resultant command:
+
+```
+git diff `HEAD@{1}` @{main}
+```
+
+This only applies to backticks around a single word containing `@{...}`. Other backticks, such as `` echo `cat @{file}` ``, are left alone. To run a single word as a command substitution, use `$(@{command})`. When adding a command containing backticks from your terminal, wrap it in single quotes so that your shell does not interpret them.
+
 For `@{string[min,max]}` and `@{int[min,max]}`, the `[min,max]` arguments are optional. If they are excluded, the default is `[5,10]`.
 
 #### Example
