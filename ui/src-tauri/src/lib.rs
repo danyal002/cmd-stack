@@ -9,6 +9,7 @@ use logic::{
         SearchCommandError, UpdateCommandError,
     },
     config::{Config, ConfigReadError, ConfigWriteError, UiDefaultTerminal},
+    format::FormatError,
     parameters::{
         ParameterError,
         analysis::ParameterUsage,
@@ -46,6 +47,8 @@ pub enum UiError {
     ReadConfig(#[from] ConfigReadError),
     #[error("Failed to obtain lock to complete the required action")]
     Race,
+    #[error(transparent)]
+    Format(#[from] FormatError),
     #[error("Failed to execute command in terminal: {0}")]
     ExecuteCommand(String),
 }
@@ -284,6 +287,12 @@ pub enum Shell {
     Current,
 }
 
+// Runs off the main thread as we wait for the shell to check the result
+#[tauri::command(async)]
+fn format_script(script: String) -> Result<String, UiError> {
+    Ok(logic::format::format_script(&script)?)
+}
+
 // Runs off the main thread as we wait for the AppleScript to finish
 #[tauri::command(async)]
 fn execute_in_terminal(
@@ -371,7 +380,8 @@ pub fn run() {
             read_config,
             write_config,
             update_command_last_used,
-            execute_in_terminal
+            execute_in_terminal,
+            format_script
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

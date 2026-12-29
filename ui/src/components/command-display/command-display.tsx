@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/hooks/use-toast';
+import { formatBeforeSave } from '@/lib/format';
 import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import {
@@ -14,6 +15,7 @@ import {
   useCommands,
   usePendingSelection,
   useSetHasUnsavedChanges,
+  useSettings,
 } from '@/use-command';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { invoke } from '@tauri-apps/api/core';
@@ -73,6 +75,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
     command: false,
   });
   const [, refreshCommands] = useCommands();
+  const [settings] = useSettings();
 
   const values = {
     command: command?.command ?? '',
@@ -116,12 +119,20 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
   const tagRef = useRef<HTMLInputElement | null>(null);
   const noteRef = useRef<HTMLTextAreaElement | null>(null);
 
-  function onSubmit(data: z.infer<typeof FormSchema>) {
+  async function onSubmit(data: z.infer<typeof FormSchema>) {
+    let problem: string | undefined;
+    if (settings.format_on_save) {
+      const result = await formatBeforeSave(data.command);
+      data = { ...data, command: result.command };
+      problem = result.problem;
+    }
+
     invoke('update_command', { commandId: command?.id, command: data })
       .then((res) => {
         console.log(res);
         toast({
           title: 'Command updated ✅ ',
+          description: problem && `Not formatted: ${problem}`,
         });
 
         form.reset(data);

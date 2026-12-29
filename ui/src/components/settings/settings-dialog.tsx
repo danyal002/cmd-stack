@@ -14,6 +14,7 @@ import {
   DialogTrigger,
 } from '../ui/dialog';
 import { Label } from '../ui/label';
+import { SettingCheckbox } from './setting-checkbox';
 import { TerminalToggle } from './terminal-toggle';
 
 interface SettingsDialogProps {
@@ -54,6 +55,19 @@ export function SettingsDialog({ isCollapsed }: SettingsDialogProps) {
                 <div className="ml-auto">
                   <TerminalToggle />
                 </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="format-on-save">Format scripts on save</Label>
+                <SettingCheckbox id="format-on-save" setting="format_on_save" />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="format-on-cli-add">
+                  Format scripts added from the CLI
+                </Label>
+                <SettingCheckbox
+                  id="format-on-cli-add"
+                  setting="format_on_cli_add"
+                />
               </div>
             </DialogDescription>
           </DialogHeader>

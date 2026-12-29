@@ -1,4 +1,4 @@
-use clap::{Args, Subcommand, ValueEnum};
+use clap::{ArgAction, Args, Subcommand, ValueEnum};
 use serde::{Deserialize, Serialize};
 use std::fmt::Display;
 use thiserror::Error;
@@ -36,6 +36,20 @@ pub enum ConfigArgs {
 
     /// Modify default terminal used in the UI to execute commands in
     UiDefaultTerminal(UiDefaultTerminalArgs),
+
+    /// Modify whether scripts are formatted when they are saved after editing
+    FormatOnSave(ToggleArgs),
+
+    /// Modify whether scripts are formatted when they are added using the CLI
+    FormatOnCliAdd(ToggleArgs),
+}
+
+#[derive(Debug, Args)]
+#[command(arg_required_else_help(true))]
+pub struct ToggleArgs {
+    /// Whether this is enabled
+    #[clap(action = ArgAction::Set)]
+    pub enabled: bool,
 }
 
 #[derive(Debug, Args)]
@@ -196,6 +210,8 @@ impl Cli {
             ConfigArgs::UiDefaultTerminal(ui_default_terminal_args) => {
                 self.logic.config.default_terminal = ui_default_terminal_args.terminal_name.into();
             }
+            ConfigArgs::FormatOnSave(args) => self.logic.config.format_on_save = args.enabled,
+            ConfigArgs::FormatOnCliAdd(args) => self.logic.config.format_on_cli_add = args.enabled,
         }
         Ok(self.logic.config.write()?)
     }
