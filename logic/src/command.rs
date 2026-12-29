@@ -4,7 +4,7 @@ use itertools::interleave;
 use regex::Regex;
 use thiserror::Error;
 
-use crate::parameters::ParameterError;
+use crate::parameters::{ParameterError, parser::SerializableParameter};
 use crate::{Logic, search::search};
 
 #[derive(Error, Debug)]
@@ -174,29 +174,31 @@ impl Logic {
             .join(""))
     }
 
-    /// Numbers blank parameters in the selected command
+    /// Numbers the parameters that the user fills in, so they can be located in the command
     ///
-    /// ex. 'git commit \"@{} @{}\"' becomes 'git commit \"@{1} @{2}\"'
+    /// ex. 'git commit \"@{} @{wip}\"' becomes 'git commit \"@{1} @{2: wip}\"'
     pub fn index_parameters_for_display(&self, command: &str) -> (Vec<String>, Vec<String>) {
-        let blank_param_regex = Regex::new(r"@\{\s*\}").unwrap();
-        let mut indexed_blank_params = Vec::new();
+        let param_regex = Regex::new(r"@\{[^}]*\}").unwrap();
+
+        let mut indexed_params = Vec::new();
         let mut other_strs = Vec::new();
         let mut last_end = 0;
 
-        for (i, mat) in blank_param_regex.find_iter(command).enumerate() {
-            indexed_blank_params.push(format!("@{{{}}}", i + 1));
+        for mat in param_regex.find_iter(command) {
+            let param_num = indexed_params.len() + 1;
+            let indexed_param = match self.parse_parameter(mat.as_str().to_string()) {
+                Ok(SerializableParameter::Blank) => format!("@{{{param_num}}}"),
+                Ok(SerializableParameter::Default(p)) => format!("@{{{param_num}: {}}}", p.value),
+                _ => continue, // Everything else is displayed as is
+            };
+            indexed_params.push(indexed_param);
 
             other_strs.push(command[last_end..mat.start()].to_string());
             last_end = mat.end();
         }
+        other_strs.push(command[last_end..].to_string());
 
-        if last_end < command.len() {
-            other_strs.push(command[last_end..].to_string());
-        } else {
-            other_strs.push("".to_string());
-        }
-
-        (other_strs, indexed_blank_params)
+        (other_strs, indexed_params)
     }
 }
 
@@ -255,7 +257,7 @@ mod tests {
         let logic = Logic::new(dal.unwrap()).unwrap();
 
         let mut invalid_command = InternalCommand {
-            command: "@{bad}".to_string(),
+            command: "@{int[5,1]}".to_string(),
             tag: None,
             note: None,
             favourite: false,
@@ -271,7 +273,7 @@ mod tests {
         assert!(result.is_ok());
 
         // Now an invalid command
-        invalid_command.command = "@{what}".to_string();
+        invalid_command.command = "@{uuid[3,4]}".to_string();
 
         let list_commands_result = logic.list_commands(false, false);
         let commands = list_commands_result.unwrap();
@@ -576,5 +578,32 @@ mod tests {
         );
         assert!(ret.is_ok());
         assert_eq!("echo a b", ret.unwrap());
+    }
+
+    #[test]
+    fn test_default_parameters() {
+        let tmp_dir = TempDir::new().unwrap();
+        let path = tmp_dir.path().join("test.sqlite");
+        let dal = SqliteDal::new_with_custom_path(path.to_string_lossy().into_owned()).unwrap();
+        let logic = Logic::new(dal).unwrap();
+        let command = "ssh @{} -p @{22} -l @{root}".to_string();
+
+        // Empty and missing values use the default
+        let values = vec!["host".to_string(), "".to_string()];
+        let (generated, params) = logic.generate_parameters(command.clone(), values).unwrap();
+        assert_eq!(generated, "ssh host -p 22 -l root");
+        assert_eq!(params, vec!["host", "22", "root"]);
+
+        // Provided values override the default
+        let values = vec!["host".to_string(), "2222".to_string(), "me".to_string()];
+        let (generated, _) = logic.generate_parameters(command.clone(), values).unwrap();
+        assert_eq!(generated, "ssh host -p 2222 -l me");
+
+        // Blank parameters still need a value
+        assert!(logic.generate_parameters(command.clone(), vec![]).is_err());
+
+        let (other_strs, params) = logic.index_parameters_for_display("a @{} @{int} @{b}");
+        assert_eq!(other_strs, vec!["a ", " @{int} ", ""]);
+        assert_eq!(params, vec!["@{1}", "@{2: b}"]);
     }
 }

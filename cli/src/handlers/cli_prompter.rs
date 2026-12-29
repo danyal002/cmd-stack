@@ -200,13 +200,17 @@ impl Cli {
         let mut blank_index = 0;
         let blank_param_values: Vec<String> = parsed_params
             .iter()
-            .filter_map(|param| match param {
-                SerializableParameter::Blank => {
-                    let prompt_text = format!("<bold>Fill in @{{{}}}:</bold>", blank_index + 1);
-                    blank_index += 1;
-                    Some(Text::new(&format_output(&prompt_text)).prompt())
+            .filter(|param| param.is_user_provided())
+            .map(|param| {
+                blank_index += 1;
+                let prompt_text =
+                    format_output(&format!("<bold>Fill in @{{{}}}:</bold>", blank_index));
+                let prompt = Text::new(&prompt_text);
+                match param {
+                    // The default is used if the user presses enter without typing
+                    SerializableParameter::Default(p) => prompt.with_default(&p.value).prompt(),
+                    _ => prompt.prompt(),
                 }
-                _ => None,
             })
             .collect::<Result<_, _>>()?;
         spacing();

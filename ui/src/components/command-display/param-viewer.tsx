@@ -1,4 +1,4 @@
-import { Parameter, ParameterType } from '@/types/parameter';
+import { isUserProvided, Parameter, ParameterType } from '@/types/parameter';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
 
@@ -18,10 +18,10 @@ export function ParamViewer({
   return (
     <div className="py-2 px-4 space-y-4 rounded-md border mb-4">
       {parameters.map((parameter, index) => {
-        if (parameter.type == ParameterType.Blank) {
+        if (isUserProvided(parameter)) {
           let blankIndex = parameters
             .slice(0, index)
-            .filter((p) => p.type == ParameterType.Blank).length;
+            .filter(isUserProvided).length;
 
           return (
             <BlankParam
@@ -29,6 +29,11 @@ export function ParamViewer({
               setBlankParam={setBlankParam}
               blankIndex={blankIndex}
               blankParamValue={blankParamValues[blankIndex]}
+              defaultValue={
+                parameter.type === ParameterType.Default
+                  ? parameter.data.value
+                  : undefined
+              }
             />
           );
         } else {
@@ -69,12 +74,14 @@ function Param({ parameter, generatedValue }: ParamProps) {
 interface BlankParamProps {
   blankIndex: number;
   blankParamValue: string;
+  defaultValue?: string;
   setBlankParam: (index: number, value: string) => void;
 }
 
 function BlankParam({
   blankIndex,
   blankParamValue,
+  defaultValue,
   setBlankParam,
 }: BlankParamProps) {
   function onChange(e: React.ChangeEvent<HTMLInputElement>): void {
@@ -84,13 +91,13 @@ function BlankParam({
 
   return (
     <div className="text-sm flex items-center">
-      <Label className="font-normal w-[200px]">{`Blank @{${
-        blankIndex + 1
-      }}`}</Label>
+      <Label className="font-normal w-[200px]">{`${
+        defaultValue === undefined ? 'Blank' : 'Default'
+      } @{${blankIndex + 1}}`}</Label>
       <Input
         autoCapitalize="off"
         autoCorrect="off"
-        placeholder="Fill in"
+        placeholder={defaultValue ?? 'Fill in'}
         value={blankParamValue}
         onChange={onChange}
         className="flex-1 font-robotomono placeholder:font-sans"

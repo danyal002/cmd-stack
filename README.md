@@ -27,10 +27,13 @@ One of the standout features of CmdStack is its ability to dynamically customize
     -   **Boolean:** `@{bool}`
     -   **UUID:** `@{uuid}`
 -   **Blank Parameter:** `@{}` (For interactive input)
+-   **Default Parameter:** `@{hello}` (For interactive input, using `hello` if nothing is entered)
 
 For non-blank parameters, CmdStack will dynamically substitute placeholders with random strings, integers, booleans, etc. in the selected command.
 
 For blank parameters, you will be asked for input when selecting a command. The inputs you provide will replace the blank parameter in the command.
+
+For default parameters, you will also be asked for input, but you can leave it empty to use the default value. The parameter type names (`string`, `int`, `bool` and `uuid`), as well as `boolean`, are reserved and cannot be used as default values. A default value cannot contain `}`.
 
 For `@{string[min,max]}` and `@{int[min,max]}`, the `[min,max]` arguments are optional. If they are excluded, the default is `[5,10]`.
 

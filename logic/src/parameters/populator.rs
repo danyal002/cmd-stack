@@ -44,15 +44,18 @@ impl Logic {
                             blank_parameters_used_index += 1;
                             user_val
                         } else {
-                            let total_blank_params_needed = parameters
-                                .iter()
-                                .filter(|p| matches!(p, SerializableParameter::Blank))
-                                .count();
+                            let total_blank_params_needed =
+                                parameters.iter().filter(|p| p.is_user_provided()).count();
                             return Err(ParameterError::MissingBlankParamValues(
-                                blank_parameters_used_index.to_string(),
+                                blank_parameter_values.len().to_string(),
                                 total_blank_params_needed.to_string(),
                             ));
                         }
+                    }
+                    SerializableParameter::Default(param) => {
+                        let user_val = blank_parameter_values.get(blank_parameters_used_index);
+                        blank_parameters_used_index += 1;
+                        param.resolve(user_val)
                     }
                     _ => parameters[i].generate_random_value(rng.as_mut()),
                 };
