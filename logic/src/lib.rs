@@ -4,6 +4,7 @@
 
 pub mod command;
 pub mod config;
+pub mod external_editor;
 pub mod format;
 pub mod import_export;
 pub mod parameters;

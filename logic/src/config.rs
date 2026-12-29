@@ -28,7 +28,7 @@ pub enum ConfigReadError {
 }
 
 /// Configuration structure for reading/writing JSON
-#[derive(Debug, Serialize, Deserialize, Clone, Copy)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Config {
     pub cli_print_style: CliPrintStyle,
@@ -41,6 +41,9 @@ pub struct Config {
     /// None if the user has not chosen one yet
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_terminal: Option<UiDefaultTerminal>,
+    /// The app used to edit scripts from the GUI. None if the user has not chosen one yet
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_editor: Option<PathBuf>,
     /// Format scripts when they are saved after editing
     pub format_on_save: bool,
     /// Format scripts when they are added using the CLI
@@ -58,6 +61,7 @@ impl Default for Config {
             param_int_range_max: 10,
             application_theme: ApplicationTheme::default(),
             default_terminal: None,
+            default_editor: None,
             format_on_save: false,
             format_on_cli_add: false,
         }

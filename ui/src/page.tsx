@@ -1,6 +1,6 @@
 import { MainCommandPage } from '@/components/command';
-import { ChooseTerminalDialog } from './components/choose-terminal-dialog';
 import { Notifications } from './components/notifications';
+import { SetupDialog } from './components/setup-dialog';
 import { useCommands } from './use-command';
 
 export default function CommandPage() {
@@ -18,7 +18,7 @@ export default function CommandPage() {
           defaultCollapsed={defaultCollapsed}
           navCollapsedSize={50}
         />
-        <ChooseTerminalDialog />
+        <SetupDialog />
         <Notifications />
       </div>
     </>

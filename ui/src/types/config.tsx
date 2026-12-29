@@ -31,6 +31,8 @@ export type SettingsConfig = {
   application_theme: ApplicationTheme;
   /** Not set if the user has not chosen one yet */
   default_terminal?: DefaultTerminal;
+  /** The path of the app. Not set if the user has not chosen one yet */
+  default_editor?: string;
   format_on_save: boolean;
   format_on_cli_add: boolean;
 };

@@ -1,7 +1,7 @@
 import { cn, isScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { FilledCommand, Parameter } from '@/types/parameter';
-import { Maximize2, Minimize2, X } from 'lucide-react';
+import { Maximize2, Minimize2, SquareArrowOutUpRight, X } from 'lucide-react';
 import { useRef } from 'react';
 import { BarButton, WrapButton } from '../editor/bar-button';
 import { CodeBar } from '../editor/code-bar';
@@ -38,6 +38,10 @@ interface CommandBoxProps {
   /** Whether this fills the window */
   isExpanded: boolean;
   onToggleExpanded: () => void;
+
+  /** The app that `onOpenInEditor` uses */
+  editorName: string;
+  onOpenInEditor: () => void;
 }
 
 /** Shows a command, and the actions to edit and use it */
@@ -59,6 +63,8 @@ export function CommandBox({
   onClickParameter,
   isExpanded,
   onToggleExpanded,
+  editorName,
+  onOpenInEditor,
 }: CommandBoxProps) {
   const editorRef = useRef<ScriptEditorHandle>(null);
 
@@ -106,7 +112,13 @@ export function CommandBox({
             label={isExpanded ? 'Shrink (Esc)' : 'Expand'}
             onClick={onToggleExpanded}
           />
-          {/* Can be found by expanding if there is no space */}
+          {/* These can be found by expanding if there is no space */}
+          <BarButton
+            icon={SquareArrowOutUpRight}
+            label={`Open in ${editorName}`}
+            onClick={onOpenInEditor}
+            className="hidden @sm:inline-flex"
+          />
           <WrapButton className="hidden @sm:inline-flex" />
           {tab === 'edit' && (
             <FormatButton
