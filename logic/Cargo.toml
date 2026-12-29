@@ -12,10 +12,8 @@ serde_json = "1.0.157"
 thiserror = "2.0.27"
 tokio = { version = "1.55.1", features = ["full"] }
 strsim = "0.11.1"
+tempfile = "3.27.0"
 regex = "1.13.2"
 dirs = "7.0.0"
 itertools = "0.16.0"
 uuid = { version = "1.30.0", features = ["v4", "serde"] }
-
-[dev-dependencies]
-tempfile = "3.27.0"

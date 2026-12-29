@@ -13,10 +13,14 @@ pub struct InternalCommand {
 }
 
 impl InternalCommand {
-    /// Whether this is a script, rather than a single command
     pub fn is_script(&self) -> bool {
-        self.command.trim().contains('\n')
+        is_script(&self.command)
     }
+}
+
+/// Whether this is a script with multiple lines, rather than a single command
+pub fn is_script(command: &str) -> bool {
+    command.trim().contains('\n')
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

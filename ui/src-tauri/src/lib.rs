@@ -1,6 +1,6 @@
 use std::sync::RwLock;
 
-use data::models::{Command, InternalCommand};
+use data::models::{Command, InternalCommand, is_script};
 use itertools::interleave;
 use logic::{
     Logic, LogicInitError,
@@ -10,6 +10,7 @@ use logic::{
     },
     config::{Config, ConfigReadError, ConfigWriteError, UiDefaultTerminal},
     parameters::{ParameterError, parser::Parameter},
+    script::{discard_script, prepare_script, quote},
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -263,16 +264,30 @@ fn terminal_script_args(terminal: &UiDefaultTerminal, command: &str) -> Vec<Stri
         .collect()
 }
 
-// Runs off the main thread as we wait for the script to finish
+// Runs off the main thread as we wait for the AppleScript to finish
 #[tauri::command(async)]
-fn execute_in_terminal(command: String, state: State<Ui>) -> Result<(), UiError> {
+fn execute_in_terminal(
+    command: String,
+    name: Option<String>,
+    state: State<Ui>,
+) -> Result<(), UiError> {
     let terminal = match state.logic.read() {
         Ok(logic) => logic.config.default_terminal,
         Err(_) => return Err(UiError::Race),
     };
 
+    if !is_script(&command) {
+        return type_in_terminal(&terminal, &command);
+    }
+
+    let launcher = prepare_script(&command, name.as_deref())
+        .map_err(|e| UiError::ExecuteCommand(e.to_string()))?;
+    type_in_terminal(&terminal, &quote(&launcher)).inspect_err(|_| discard_script(&launcher))
+}
+
+fn type_in_terminal(terminal: &UiDefaultTerminal, command: &str) -> Result<(), UiError> {
     let output = std::process::Command::new("osascript")
-        .args(terminal_script_args(&terminal, &command))
+        .args(terminal_script_args(terminal, command))
         .output()
         .map_err(|e| UiError::ExecuteCommand(e.to_string()))?;
 

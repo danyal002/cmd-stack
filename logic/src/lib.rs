@@ -6,6 +6,7 @@ pub mod command;
 pub mod config;
 pub mod import_export;
 pub mod parameters;
+pub mod script;
 mod search;
 
 use config::{Config, ConfigReadError};

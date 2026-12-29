@@ -1,0 +1,293 @@
+//! Running scripts from a temporary file
+//!
+//! Typing a script into a terminal would run each line separately in the user's shell, so that
+//! errors do not stop it and `exit` closes the shell. Instead, the script is written to a file
+//! along with a launcher, which runs the script and then deletes both of them.
+
+use std::{
+    fs, io,
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::Duration,
+};
+
+const DIR_PREFIX: &str = "cmdstack-script-";
+// These start with a dot so that they are never the same as the name of the script
+const SCRIPT_DIR: &str = ".script";
+const PID_FILE: &str = ".pid";
+
+const LEFTOVER_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Writes a script to a private temporary directory, and returns the path of the launcher to run.
+///
+/// The name is used for the file, so that the user can recognize it in the terminal.
+pub fn prepare_script(script: &str, name: Option<&str>) -> io::Result<PathBuf> {
+    remove_leftovers(&std::env::temp_dir(), LEFTOVER_AGE);
+
+    // The script may contain sensitive values, so only the current user can access the directory
+    let dir = tempfile::Builder::new()
+        .prefix(DIR_PREFIX)
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir()?;
+    let file_name = file_name(name.unwrap_or_default());
+
+    let script_dir = dir.path().join(SCRIPT_DIR);
+    fs::create_dir(&script_dir)?;
+    let script_path = script_dir.join(&file_name);
+    // The interpreter line is only valid at the start of the file, and without a carriage return
+    let script = script.trim().replace("\r\n", "\n") + "\n";
+    write_executable(&script_path, &script)?;
+
+    let launcher_path = dir.path().join(&file_name);
+    let interpreter = if script.starts_with("#!") {
+        ""
+    } else {
+        "bash "
+    };
+    write_executable(
+        &launcher_path,
+        &format!(
+            r#"#!/bin/sh
+# Runs a script from CmdStack, then deletes it
+trap 'rm -rf {dir}' EXIT
+# The script also receives these. Wait for it to stop, instead of exiting before cleaning up
+trap : INT QUIT
+trap 'exit 129' HUP
+trap 'exit 143' TERM
+echo $$ > {pid}
+{interpreter}{script}
+exit $?
+"#,
+            // The path is within single quotes in the trap
+            dir = quote(dir.path()).replace('\'', r"'\''"),
+            pid = quote(&dir.path().join(PID_FILE)),
+            script = quote(&script_path),
+        ),
+    )?;
+
+    // From now on, the launcher is responsible for deleting the directory
+    let _ = dir.keep();
+    Ok(launcher_path)
+}
+
+/// Deletes a script which was prepared, but could not be run
+pub fn discard_script(launcher: &Path) {
+    if let Some(dir) = launcher.parent() {
+        let _ = fs::remove_dir_all(dir);
+    }
+}
+
+/// Quotes a path so that it can be used in a shell command
+pub fn quote(path: &Path) -> String {
+    format!("'{}'", path.to_string_lossy().replace('\'', r"'\''"))
+}
+
+fn write_executable(path: &Path, contents: &str) -> io::Result<()> {
+    fs::write(path, contents)?;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700))
+}
+
+/// ex. "Deploy service!" becomes "deploy-service"
+fn file_name(name: &str) -> String {
+    let words: Vec<_> = name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let mut file_name = words.join("-").to_lowercase();
+    file_name.truncate(40);
+
+    if file_name.is_empty() {
+        "script".to_string()
+    } else {
+        file_name
+    }
+}
+
+/// Deletes old scripts which the launcher could not delete, ex. because the computer crashed
+fn remove_leftovers(temp_dir: &Path, min_age: Duration) {
+    let Ok(entries) = fs::read_dir(temp_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let is_script = entry.file_name().to_string_lossy().starts_with(DIR_PREFIX);
+        let is_old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|modified| modified.elapsed().is_ok_and(|age| age >= min_age));
+
+        if is_script && is_old && !is_running(&entry.path()) {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+fn is_running(script_dir: &Path) -> bool {
+    let Ok(pid) = fs::read_to_string(script_dir.join(PID_FILE)) else {
+        return false;
+    };
+    Command::new("kill")
+        .args(["-0", pid.trim()])
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        os::unix::process::CommandExt,
+        process::{Child, Output},
+        sync::{Mutex, MutexGuard},
+        thread::sleep,
+        time::Instant,
+    };
+
+    /// Linux cannot execute a file while it is open for writing, which includes being inherited by
+    /// a process that is started at the same time by another test
+    fn lock() -> MutexGuard<'static, ()> {
+        static LOCK: Mutex<()> = Mutex::new(());
+        LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn dir_of(launcher: &Path) -> &Path {
+        launcher.parent().unwrap()
+    }
+
+    fn run(script: &str) -> Output {
+        let launcher = prepare_script(script, Some("Test script")).unwrap();
+        let output = Command::new(&launcher).output().unwrap();
+        assert!(!dir_of(&launcher).exists(), "{script}");
+        output
+    }
+
+    fn wait_until(condition: impl Fn() -> bool) {
+        let start = Instant::now();
+        while !condition() {
+            assert!(start.elapsed() < Duration::from_secs(10), "timed out");
+            sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// Starts a script in its own process group, like a terminal does, and waits for it to run
+    fn start(script: &str) -> (PathBuf, Child) {
+        let launcher = prepare_script(&format!("touch \"$0.started\"\n{script}"), None).unwrap();
+        let child = Command::new(&launcher).process_group(0).spawn().unwrap();
+        let started = dir_of(&launcher).join(SCRIPT_DIR).join("script.started");
+        wait_until(|| started.exists());
+        (launcher, child)
+    }
+
+    fn signal_group(child: &Child, signal: &str) {
+        let group = format!("-{}", child.id());
+        let status = Command::new("kill")
+            .args(["-s", signal, "--", &group])
+            .status();
+        assert!(status.unwrap().success());
+    }
+
+    #[test]
+    fn test_script_runs_as_a_unit() {
+        let _lock = lock();
+        let output = run("set -e\necho \"it's one\"\nfalse\necho two");
+        assert_eq!(output.stdout, b"it's one\n");
+        assert_eq!(output.status.code(), Some(1));
+
+        assert_eq!(run("echo a\nexit 7\necho b").status.code(), Some(7));
+        assert_eq!(run("echo a\necho b").status.code(), Some(0));
+    }
+
+    #[test]
+    fn test_interpreter() {
+        let _lock = lock();
+        let bash = run("words=(a b)\n[[ -n $BASH_VERSION ]] && echo ${words[1]}");
+        assert_eq!(bash.stdout, b"b\n");
+
+        // Leading blank lines and Windows line endings would otherwise break the first line
+        let python = "\n#!/usr/bin/env python3\r\nimport sys\r\nprint(1 + 1)\r\nsys.exit(3)";
+        let output = run(python);
+        assert_eq!(output.stdout, b"2\n");
+        assert_eq!(output.status.code(), Some(3));
+    }
+
+    #[test]
+    fn test_deleted_when_interrupted() {
+        let _lock = lock();
+        // INT is sent by Ctrl+C, and HUP is sent when the terminal is closed
+        for signal in ["INT", "HUP", "TERM"] {
+            let (launcher, mut child) = start("sleep 30\necho not reached");
+            signal_group(&child, signal);
+            assert!(!child.wait().unwrap().success());
+            assert!(!dir_of(&launcher).exists(), "{signal}");
+        }
+    }
+
+    #[test]
+    fn test_script_can_handle_interrupts() {
+        let _lock = lock();
+        let (launcher, mut child) = start("trap 'exit 5' INT\nwhile true; do sleep 0.1; done");
+        signal_group(&child, "INT");
+        assert_eq!(child.wait().unwrap().code(), Some(5));
+        assert!(!dir_of(&launcher).exists());
+    }
+
+    #[test]
+    fn test_files_are_private() {
+        let launcher = prepare_script("a\nb", Some("Deploy")).unwrap();
+        assert!(launcher.ends_with("deploy"));
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(dir_of(&launcher)), 0o700);
+        assert_eq!(mode(&launcher), 0o700);
+
+        discard_script(&launcher);
+        assert!(!dir_of(&launcher).exists());
+    }
+
+    #[test]
+    fn test_remove_leftovers() {
+        let _lock = lock();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let create = |name: &str, pid: Option<u32>| {
+            let path = temp_dir.path().join(name);
+            fs::create_dir(&path).unwrap();
+            if let Some(pid) = pid {
+                fs::write(path.join(PID_FILE), pid.to_string()).unwrap();
+            }
+            path
+        };
+        let mut finished = Command::new("true").spawn().unwrap();
+        finished.wait().unwrap();
+
+        let never_run = create("cmdstack-script-a", None);
+        let crashed = create("cmdstack-script-b", Some(finished.id()));
+        let running = create("cmdstack-script-c", Some(std::process::id()));
+        let unrelated = create("other", None);
+
+        remove_leftovers(temp_dir.path(), LEFTOVER_AGE);
+        assert!(never_run.exists() && crashed.exists());
+
+        remove_leftovers(temp_dir.path(), Duration::ZERO);
+        assert!(!never_run.exists() && !crashed.exists());
+        assert!(running.exists() && unrelated.exists());
+    }
+
+    #[test]
+    fn test_file_name() {
+        for (name, expected) in [
+            ("", "script"),
+            ("  é ", "script"),
+            ("Deploy service!", "deploy-service"),
+            ("../../etc/passwd", "etc-passwd"),
+            ("'; rm -rf ~", "rm-rf"),
+        ] {
+            assert_eq!(file_name(name), expected);
+        }
+        assert_eq!(file_name(&"a".repeat(100)).len(), 40);
+    }
+
+    #[test]
+    fn test_quote() {
+        assert_eq!(quote(Path::new("/a b/it's")), r"'/a b/it'\''s'");
+    }
+}
