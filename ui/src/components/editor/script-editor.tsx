@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { toast } from '@/hooks/use-toast';
+import { clearError, showError } from '@/lib/notifications';
 import { formatScript } from '@/lib/format';
 import { cn, isScript } from '@/lib/utils';
 import { FilledCommand } from '@/types/parameter';
@@ -71,6 +71,8 @@ interface ScriptEditorProps {
   isEmbedded?: boolean;
   ref?: React.Ref<ScriptEditorHandle>;
 }
+
+const FORMAT_ERROR = 'The script could not be formatted';
 
 export interface ScriptEditorHandle {
   focus: () => void;
@@ -160,12 +162,13 @@ export function ScriptEditor({
     const { doc } = view.state;
     try {
       const formatted = await formatScript(doc.toString());
+      clearError(FORMAT_ERROR);
       // Do not overwrite anything that was typed in the meantime
       if (view.state.doc === doc) {
         view.dispatch({ changes: difference(doc.toString(), formatted) });
       }
     } catch (error) {
-      toast({ title: `${error} ❌` });
+      showError(FORMAT_ERROR, error);
     }
     view.focus();
   }

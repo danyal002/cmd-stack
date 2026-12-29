@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { toast } from '@/hooks/use-toast';
+import { showError, SETTINGS_ERROR } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import { DefaultTerminal, TERMINAL_NAMES } from '@/types/config';
 import { useSettings } from '@/use-command';
@@ -38,10 +38,7 @@ export function ChooseTerminalDialog() {
       config: { ...settings, default_terminal: selected },
     })
       .then(refreshSettings)
-      .catch((error) => {
-        console.error(error);
-        toast({ title: `${error} ❌` });
-      });
+      .catch((error) => showError(SETTINGS_ERROR, error));
   }
 
   return (

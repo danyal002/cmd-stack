@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { toast } from '@/hooks/use-toast';
+import { clearError, showError, SETTINGS_ERROR } from '@/lib/notifications';
 import { DefaultTerminal } from '@/types/config';
 import { useSettings } from '@/use-command';
 import { invoke } from '@tauri-apps/api/core';
@@ -17,22 +17,14 @@ export function TerminalToggle() {
   const terminal = settings.default_terminal ?? DefaultTerminal.Terminal;
 
   function setTerminal(terminal: DefaultTerminal) {
-    settings.default_terminal = terminal;
-
-    invoke('write_config', { config: settings })
-      .then((res) => {
-        console.log(res);
-        toast({
-          title: 'Settings updated ✅ ',
-        });
+    invoke('write_config', {
+      config: { ...settings, default_terminal: terminal },
+    })
+      .then(() => {
+        clearError(SETTINGS_ERROR);
         refreshSettings();
       })
-      .catch((error) => {
-        console.log(error);
-        toast({
-          title: `${error} ❌`,
-        });
-      });
+      .catch((error) => showError(SETTINGS_ERROR, error));
   }
 
   return (

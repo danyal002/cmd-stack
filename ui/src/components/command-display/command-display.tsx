@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { toast } from '@/hooks/use-toast';
+import { clearError, showError, showNotice } from '@/lib/notifications';
 import { formatBeforeSave } from '@/lib/format';
 import { Command } from '@/types/command';
 import { FilledCommand, isUserProvided } from '@/types/parameter';
@@ -22,6 +22,8 @@ import { CommandBox, CommandTab } from './command-box';
 import { CommandDetails } from './command-details';
 import { parameterInputId, ParamViewer } from './param-viewer';
 import { useFilledCommand } from './use-filled-command';
+
+const SAVE_ERROR = 'Your changes could not be saved';
 
 export function CommandDisplay({ command }: { command: Command | null }) {
   if (!command) return <Welcome />;
@@ -90,13 +92,10 @@ function SelectedCommand({ command }: { command: Command }) {
         });
         saves.confirmed = newCommand;
         isSaved = true;
-        toast({
-          title: 'Command updated ✅ ',
-          description: problem && `Not formatted: ${problem}`,
-        });
+        clearError(SAVE_ERROR);
+        if (problem) showNotice('Saved without formatting', problem);
       } catch (error) {
-        console.error(error);
-        toast({ title: `${error} ❌` });
+        showError(SAVE_ERROR, error);
 
         // Only undo these changes, since there may have been others in the meantime
         const { confirmed } = saves;

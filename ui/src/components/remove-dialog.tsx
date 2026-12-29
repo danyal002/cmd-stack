@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { toast } from '@/hooks/use-toast';
+import { clearError, showError } from '@/lib/notifications';
 import { summarizeCommand } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { useCommand, useCommands } from '@/use-command';
@@ -16,6 +16,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+
+const DELETE_ERROR = 'The command could not be deleted';
 
 interface RemoveDialogProps {
   command: Command;
@@ -28,22 +30,13 @@ export function RemoveDialog({ command }: RemoveDialogProps) {
 
   function onDelete() {
     invoke('delete_command', { command: { id: command.id } })
-      .then((res) => {
-        console.log(res);
-        toast({
-          title: 'Command deleted ✅',
-        });
-
+      .then(() => {
+        clearError(DELETE_ERROR);
         refreshCommands();
         setCommand({ selected: null });
         setOpen(false);
       })
-      .catch((error) => {
-        console.log(error);
-        toast({
-          title: 'Error ❌',
-        });
-      });
+      .catch((error) => showError(DELETE_ERROR, error));
   }
 
   return (

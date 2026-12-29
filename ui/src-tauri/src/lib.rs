@@ -100,7 +100,7 @@ fn list_commands(state: State<Ui>) -> Result<Vec<DisplayCommand>, UiError> {
 }
 
 #[tauri::command]
-fn add_command(command: InternalCommand, state: State<Ui>) -> Result<(), UiError> {
+fn add_command(command: InternalCommand, state: State<Ui>) -> Result<i64, UiError> {
     if let Ok(logic) = state.logic.write() {
         return Ok(logic.add_command(command)?);
     }

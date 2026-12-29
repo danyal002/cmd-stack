@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { toast } from '@/hooks/use-toast';
+import { clearError, showError, SETTINGS_ERROR } from '@/lib/notifications';
 import { ApplicationTheme } from '@/types/config';
 import { useSettings } from '@/use-command';
 import { invoke } from '@tauri-apps/api/core';
@@ -16,22 +16,12 @@ export function ThemeToggle() {
   const [settings, refreshSettings] = useSettings();
 
   function setTheme(application_theme: ApplicationTheme) {
-    settings.application_theme = application_theme;
-
-    invoke('write_config', { config: settings })
-      .then((res) => {
-        console.log(res);
-        toast({
-          title: 'Settings updated ✅ ',
-        });
+    invoke('write_config', { config: { ...settings, application_theme } })
+      .then(() => {
+        clearError(SETTINGS_ERROR);
         refreshSettings();
       })
-      .catch((error) => {
-        console.log(error);
-        toast({
-          title: `${error} ❌`,
-        });
-      });
+      .catch((error) => showError(SETTINGS_ERROR, error));
   }
 
   return (

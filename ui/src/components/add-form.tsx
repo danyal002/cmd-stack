@@ -16,11 +16,12 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { toast } from '@/hooks/use-toast';
+import { clearError, showError, showNotice } from '@/lib/notifications';
+import { Command } from '@/types/command';
 import { formatBeforeSave } from '@/lib/format';
-import { useCommands, useSettings } from '@/use-command';
+import { useCommands, useSettings, useSelectNewCommand } from '@/use-command';
 import { Plus } from 'lucide-react';
-import { useEffect } from 'react';
+import { startTransition, useEffect } from 'react';
 import { ScriptEditor } from './editor/script-editor';
 import { Checkbox } from './ui/checkbox';
 import { Separator } from './ui/separator';
@@ -35,6 +36,8 @@ const FormSchema = z.object({
   favourite: z.boolean(),
 });
 
+const ADD_ERROR = 'The command could not be added';
+
 interface AddFormProps {
   /** The initial tag */
   tag: string;
@@ -45,6 +48,7 @@ interface AddFormProps {
 export function AddForm({ tag, onSuccess, onDirtyChange }: AddFormProps) {
   const [, refreshCommands] = useCommands();
   const [settings] = useSettings();
+  const selectNewCommand = useSelectNewCommand();
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -77,24 +81,18 @@ export function AddForm({ tag, onSuccess, onDirtyChange }: AddFormProps) {
       problem = result.problem;
     }
 
-    invoke('add_command', { command: data })
-      .then((res) => {
-        console.log(res);
-        toast({
-          title: 'Command added ✅ ',
-          description: problem && `Not formatted: ${problem}`,
+    invoke<Command['id']>('add_command', { command: data })
+      .then((id) => {
+        clearError(ADD_ERROR);
+        if (problem) showNotice('Added without formatting', problem);
+        // Both have to finish together, since the command must be loaded to be shown
+        startTransition(() => {
+          refreshCommands();
+          selectNewCommand(id);
         });
-
-        refreshCommands();
-
         onSuccess();
       })
-      .catch((error) => {
-        console.log(error);
-        toast({
-          title: `${error} ❌`,
-        });
-      });
+      .catch((error) => showError(ADD_ERROR, error));
   }
 
   return (

@@ -1,3 +1,4 @@
+import { showNotice } from '@/lib/notifications';
 import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { atomWithRefresh } from 'jotai/utils';
 import { invoke } from '@tauri-apps/api/core';
@@ -39,6 +40,19 @@ const selectCommandAtom = atom(null, (get, set, id: Command['id']) => {
     set(configAtom, { selected: id });
   }
 });
+
+const selectNewCommandAtom = atom(null, (get, set, id: Command['id']) => {
+  if (get(hasUnsavedChangesAtom)) {
+    // Do not interrupt the user, since they did not ask to leave the open command
+    showNotice('Command added');
+  } else {
+    set(configAtom, { selected: id });
+  }
+});
+
+export function useSelectNewCommand() {
+  return useSetAtom(selectNewCommandAtom);
+}
 
 export function useSelectCommand() {
   return useSetAtom(selectCommandAtom);
