@@ -62,7 +62,7 @@ impl Cli {
 
         let has_blank_params = parsed_params
             .iter()
-            .any(|item| matches!(item, SerializableParameter::Blank));
+            .any(SerializableParameter::is_user_provided);
         let blank_param_values = if has_blank_params {
             self.fill_blank_params(&parsed_params)?
         } else {

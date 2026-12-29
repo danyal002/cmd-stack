@@ -4,8 +4,8 @@ use std::str::FromStr;
 
 use super::{
     FromStrWithConfig, GenerateRandomValues, ParameterError, blank::BlankParameter,
-    boolean::BooleanParameter, int::IntParameter, populator::RandomNumberGenerator,
-    string::StringParameter, uuid::UuidParameter,
+    boolean::BooleanParameter, default::DefaultParameter, int::IntParameter,
+    populator::RandomNumberGenerator, string::StringParameter, uuid::UuidParameter,
 };
 use crate::Logic;
 
@@ -16,7 +16,15 @@ pub enum SerializableParameter {
     String(StringParameter),
     Boolean(BooleanParameter),
     Blank,
+    Default(DefaultParameter),
     Uuid(UuidParameter),
+}
+
+impl SerializableParameter {
+    /// Whether the user is asked to provide a value for this parameter
+    pub fn is_user_provided(&self) -> bool {
+        matches!(self, Self::Blank | Self::Default(_))
+    }
 }
 
 impl GenerateRandomValues for SerializableParameter {
@@ -27,6 +35,7 @@ impl GenerateRandomValues for SerializableParameter {
             SerializableParameter::Boolean(param) => param.generate_random_value(rng),
             SerializableParameter::Uuid(param) => param.generate_random_value(),
             SerializableParameter::Blank => String::new(),
+            SerializableParameter::Default(param) => param.value.clone(),
         }
     }
 }
@@ -64,7 +73,10 @@ impl Logic {
         Ok((non_parameter_strs, parameters))
     }
 
-    fn parse_parameter(&self, s: String) -> Result<SerializableParameter, ParameterError> {
+    pub(crate) fn parse_parameter(
+        &self,
+        s: String,
+    ) -> Result<SerializableParameter, ParameterError> {
         if BlankParameter::from_str(&s).is_ok() {
             return Ok(SerializableParameter::Blank);
         }
@@ -85,7 +97,8 @@ impl Logic {
             return Ok(SerializableParameter::Uuid(uuid_param));
         }
 
-        Err(ParameterError::InvalidParameter)
+        // Anything that is not a parameter type is a default value
+        DefaultParameter::from_str(&s).map(SerializableParameter::Default)
     }
 }
 

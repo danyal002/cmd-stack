@@ -3,7 +3,7 @@ import { Separator } from '@/components/ui/separator';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Command } from '@/types/command';
-import { Parameter, ParameterType } from '@/types/parameter';
+import { isUserProvided, Parameter, ParameterType } from '@/types/parameter';
 import { useCommands } from '@/use-command';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { invoke } from '@tauri-apps/api/core';
@@ -129,9 +129,8 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
       })
         .then((res) => {
           const parameters = res[1];
-          const numberOfBlankParameters = parameters.filter(
-            (p) => p.type == ParameterType.Blank,
-          ).length;
+          const numberOfBlankParameters =
+            parameters.filter(isUserProvided).length;
 
           setBlankParamValues(Array(numberOfBlankParameters).fill(''));
           setParameters(res[1]);
@@ -143,9 +142,7 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
   // This effect handles generating parameters
   useEffect(() => {
     if (command) {
-      const blanks = parameters.filter(
-        (p) => p.type == ParameterType.Blank,
-      ).length;
+      const blanks = parameters.filter(isUserProvided).length;
       const blankParamValues: string[] = Array(blanks).fill('');
 
       invoke<[string, string[]]>('generate_parameters', {
@@ -165,11 +162,13 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
     if (command && generatedValues.length == parameters.length) {
       // Replace blank parameters
       let blankIndex = 0;
-      const paramValues: string[] = parameters.map((p, index) =>
-        p.type === ParameterType.Blank
-          ? blankParamValues[blankIndex++]
-          : generatedValues[index],
-      );
+      const paramValues: string[] = parameters.map((p, index) => {
+        if (!isUserProvided(p)) return generatedValues[index];
+
+        const value = blankParamValues[blankIndex++];
+        // Fall back to the default if the user has not typed anything
+        return p.type === ParameterType.Default ? value || p.data.value : value;
+      });
 
       invoke<string>('replace_parameters', {
         command: command.command,
@@ -425,10 +424,8 @@ export function CommandDisplay({ command }: CommandDisplayProps) {
                       <>
                         <div className="flex items-center h-9">
                           <Label htmlFor="parameters">Parameters</Label>
-                          {/* Only allow regenerating parameters if there are non-blank parameters */}
-                          {parameters.some(
-                            (p) => p.type !== ParameterType.Blank,
-                          ) && (
+                          {/* Only allow regenerating parameters if any are randomly generated */}
+                          {parameters.some((p) => !isUserProvided(p)) && (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button

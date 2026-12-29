@@ -5,6 +5,7 @@ use crate::config::Config;
 
 pub mod blank;
 pub mod boolean;
+pub mod default;
 pub mod int;
 pub mod parser;
 pub mod populator;
