@@ -1,7 +1,7 @@
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
+  DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { AddForm } from './add-form';
@@ -54,15 +54,28 @@ export function AddDialog({ tag }: AddDialogProps) {
         <TooltipContent>Add command (⌘N)</TooltipContent>
       </Tooltip>
       <DialogContent
-        className="max-h-screen max-w-2xl overflow-y-auto"
+        // Stays in place while the command grows
+        className="top-[12vh] max-h-[80vh] max-w-2xl translate-y-0 overflow-y-auto data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2"
+        aria-describedby={undefined}
         onEscapeKeyDown={(e) => {
-          // The editor uses escape to close suggestions and the search panel
-          if ((e.target as Element).closest('.cm-editor')) e.preventDefault();
+          // Escape closes any suggestions or search panel first
+          const target = e.target as Element;
+          const editor = target.closest('.cm-editor');
+          if (
+            target.getAttribute('aria-expanded') === 'true' ||
+            editor?.querySelector('.cm-tooltip-autocomplete, .cm-search')
+          ) {
+            e.preventDefault();
+          }
         }}
       >
-        <DialogHeader>
-          <AddForm tag={tag} onSuccess={close} onDirtyChange={setIsDirty} />
-        </DialogHeader>
+        <DialogTitle className="sr-only">Add a command</DialogTitle>
+        <AddForm
+          tag={tag}
+          onSuccess={close}
+          onCancel={() => onOpenChange(false)}
+          onDirtyChange={setIsDirty}
+        />
         <DiscardDialog
           open={isConfirming}
           onCancel={() => setIsConfirming(false)}

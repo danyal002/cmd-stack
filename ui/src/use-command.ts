@@ -96,6 +96,21 @@ export function useAllCommands() {
   return useAtomValue(allCommandsAtom);
 }
 
+/** Every tag, including the ones that only contain other tags. ex. `git` for `git/branch` */
+const tagsAtom = atom(async (get) => {
+  const tags = new Set<string>();
+  for (const { tag } of await get(allCommandsAtom)) {
+    const parts = tag?.split('/') ?? [];
+    parts.forEach((_, i) => tags.add(parts.slice(0, i + 1).join('/')));
+  }
+  tags.delete('');
+  return [...tags].sort((a, b) => a.localeCompare(b));
+});
+
+export function useTags() {
+  return useAtomValue(tagsAtom);
+}
+
 const settingsAtom = atomWithRefresh((_get) => {
   return invoke<SettingsConfig>('read_config').then((r) => r);
 });

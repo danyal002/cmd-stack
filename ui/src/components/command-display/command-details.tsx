@@ -1,4 +1,5 @@
 import { Command } from '@/types/command';
+import { useTags } from '@/use-command';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Fragment } from 'react';
 import { RemoveDialog } from '../remove-dialog';
@@ -12,6 +13,8 @@ interface CommandDetailsProps {
 }
 
 export function CommandDetails({ command, onSave }: CommandDetailsProps) {
+  const tags = useTags();
+
   return (
     <div className="flex items-start gap-2 p-4 pr-2 pb-3">
       {/* The text has padding, so that it can be highlighted */}
@@ -42,6 +45,7 @@ export function CommandDetails({ command, onSave }: CommandDetailsProps) {
               placeholder="Add a tag"
               value={command.tag ?? ''}
               onSave={(tag) => onSave({ tag })}
+              options={tags}
               className="leading-[22px]"
             >
               {command.tag ? (
