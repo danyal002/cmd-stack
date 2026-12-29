@@ -5,13 +5,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { toast } from '@/hooks/use-toast';
-import { isScript, isShellScript } from '@/lib/utils';
+import { cn, isScript, isShellScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { DefaultTerminal, TERMINAL_NAMES } from '@/types/config';
 import { useSettings } from '@/use-command';
 import { invoke } from '@tauri-apps/api/core';
-import { ChevronDown, Copy, Play } from 'lucide-react';
+import { ChevronDown, Copy, Play, SquareTerminal } from 'lucide-react';
+
+const RUN_BUTTON_CLASS_NAME =
+  'h-7 bg-brand px-2 text-slate-900 hover:bg-brand/85 [&_svg]:size-3.5';
 
 interface CommandActionsProps {
   command: Command;
@@ -68,44 +76,68 @@ export function CommandActions({
 
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <Button type="button" variant="ghost" size="sm" onClick={onCopy}>
-        <Copy />
-        <span className="sr-only @md:not-sr-only">Copy</span>
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onCopy}
+            className="h-7 px-2 [&_svg]:size-3.5"
+          >
+            <Copy />
+            <span className="sr-only">Copy</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Copy</TooltipContent>
+      </Tooltip>
       <div className="flex">
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => onRun('New')}
-          className={canUseCurrentShell ? 'rounded-r-none' : undefined}
-        >
-          <Play />
-          <span>
-            Run<span className="hidden @md:inline"> in {terminal}</span>
-          </span>
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onRun('New')}
+              className={cn(
+                RUN_BUTTON_CLASS_NAME,
+                canUseCurrentShell && 'rounded-r-none',
+              )}
+            >
+              <Play className="fill-current" />
+              <span className="sr-only">Run in {terminal}</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Run in {terminal}</TooltipContent>
+        </Tooltip>
         {canUseCurrentShell && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
                 size="sm"
-                className="rounded-l-none border-l border-primary-foreground/30 px-1.5"
+                className={cn(
+                  RUN_BUTTON_CLASS_NAME,
+                  'rounded-l-none border-l border-slate-900/20 px-1',
+                )}
               >
                 <ChevronDown />
                 <span className="sr-only">More ways to run</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-w-72">
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={() => onRun('New')}
+                className="cursor-pointer"
+              >
+                <Play />
+                Run in new shell
+              </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => onRun('Current')}
-                className="flex-col items-start gap-1"
+                className="cursor-pointer"
               >
+                <SquareTerminal />
                 Run in current shell
-                <span className="text-xs text-muted-foreground">
-                  Keeps changes to the directory and variables. If the script
-                  exits, so does your shell.
-                </span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
