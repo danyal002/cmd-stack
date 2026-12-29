@@ -68,8 +68,8 @@ pub(crate) fn normalize_name(command: &mut InternalCommand) {
 
 impl Logic {
     #[tokio::main]
-    /// Handles the addition of a command
-    pub async fn add_command(&self, mut command: InternalCommand) -> Result<(), AddCommandError> {
+    /// Handles the addition of a command and returns its ID
+    pub async fn add_command(&self, mut command: InternalCommand) -> Result<i64, AddCommandError> {
         if command.command.trim().is_empty() {
             return Err(AddCommandError::EmptyInput);
         }
@@ -77,9 +77,7 @@ impl Logic {
         self.parse_parameters(&command.command)?;
 
         normalize_name(&mut command);
-        self.dal.insert_command(command).await?;
-
-        Ok(())
+        Ok(self.dal.insert_command(command).await?)
     }
 
     #[tokio::main]

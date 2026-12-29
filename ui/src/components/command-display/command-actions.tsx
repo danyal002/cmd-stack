@@ -10,16 +10,20 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { toast } from '@/hooks/use-toast';
+import { clearError, showError } from '@/lib/notifications';
 import { cn, isScript, isShellScript } from '@/lib/utils';
 import { Command } from '@/types/command';
 import { DefaultTerminal, TERMINAL_NAMES } from '@/types/config';
 import { useSettings } from '@/use-command';
 import { invoke } from '@tauri-apps/api/core';
-import { ChevronDown, Copy, Play, SquareTerminal } from 'lucide-react';
+import { Check, ChevronDown, Copy, Play, SquareTerminal } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 const RUN_BUTTON_CLASS_NAME =
   'h-7 bg-brand px-2 text-slate-900 hover:bg-brand/85 [&_svg]:size-3.5';
+
+const COPY_ERROR = 'The command could not be copied';
+const RUN_ERROR = 'The command could not be run';
 
 interface CommandActionsProps {
   command: Command;
@@ -37,23 +41,32 @@ export function CommandActions({
   const canUseCurrentShell =
     isScript(generatedCommand) && isShellScript(generatedCommand);
 
+  /** Used to show that it was copied, and to restart the timer when copying again */
+  const [copyCount, setCopyCount] = useState(0);
+  const isCopied = copyCount > 0;
+  useEffect(() => {
+    if (copyCount === 0) return;
+    const timeout = setTimeout(() => setCopyCount(0), 1500);
+    return () => clearTimeout(timeout);
+  }, [copyCount]);
+
   function onUseCommand() {
     invoke('update_command_last_used', {
       commandId: command.id,
-    }).catch((error) => {
-      console.error(error);
-      toast({
-        title: `An error occurred whilst updating metadata. Please refer to logs. ❌`,
-      });
-    });
+    }).catch((error) =>
+      showError('The last used time could not be updated', error),
+    );
   }
 
-  function onCopy() {
-    navigator.clipboard.writeText(generatedCommand);
-    toast({
-      title: 'Copied to clipboard ✅',
-    });
-
+  async function onCopy() {
+    try {
+      await navigator.clipboard.writeText(generatedCommand);
+    } catch (error) {
+      showError(COPY_ERROR, error);
+      return;
+    }
+    clearError(COPY_ERROR);
+    setCopyCount((count) => count + 1);
     onUseCommand();
   }
 
@@ -64,14 +77,10 @@ export function CommandActions({
       shell,
     })
       .then(() => {
+        clearError(RUN_ERROR);
         onUseCommand();
       })
-      .catch((error) => {
-        console.error(error);
-        toast({
-          title: `${error} ❌`,
-        });
-      });
+      .catch((error) => showError(RUN_ERROR, error));
   }
 
   return (
@@ -85,12 +94,15 @@ export function CommandActions({
             onClick={onCopy}
             className="h-7 px-2 [&_svg]:size-3.5"
           >
-            <Copy />
+            {isCopied ? <Check /> : <Copy />}
             <span className="sr-only">Copy</span>
           </Button>
         </TooltipTrigger>
         <TooltipContent>Copy</TooltipContent>
       </Tooltip>
+      <span role="status" className="sr-only">
+        {isCopied && 'Copied'}
+      </span>
       <div className="flex">
         <Tooltip>
           <TooltipTrigger asChild>
