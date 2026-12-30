@@ -1,0 +1,96 @@
+{
+    "version": 2,
+    "commands": [
+        {
+            "name": "Release a service",
+            "command": "#!/bin/bash\nset -euo pipefail\n\ntag=?{@date[YYYYMMDD-HHMM]}\n\ndocker build -t ?{app=web}:$tag .\ndocker push ?{app}:$tag\nkubectl set image deploy/?{app} ?{app}=?{app}:$tag -n ?{env=@choice[dev,staging,prod]}\n\necho \"Released ?{app}:$tag to ?{env}\"",
+            "tag": "deploy",
+            "note": "Builds, pushes and rolls out a new version",
+            "favourite": true
+        },
+        {
+            "name": "Start Postgres",
+            "command": "docker run -d --name ?{@words} -p ?{@port[5400,5499]}:5432 -e POSTGRES_PASSWORD=?{@string[16,16]} postgres:17",
+            "tag": "docker/databases",
+            "note": "A throwaway database with a random name and password",
+            "favourite": true
+        },
+        {
+            "name": "Back up a database",
+            "command": "pg_dump ?{db=app} > backup-?{@date[YYYYMMDD-HHMMSS]}.sql",
+            "tag": "database",
+            "note": null,
+            "favourite": false
+        },
+        {
+            "name": "Create a branch",
+            "command": "git switch -c ?{type=@choice[feature,fix,chore]}/?{name=}",
+            "tag": "git/branch",
+            "note": null,
+            "favourite": false
+        },
+        {
+            "name": "What changed since the last pull",
+            "command": "git diff HEAD@{1} HEAD",
+            "tag": "git/history",
+            "note": null,
+            "favourite": false
+        },
+        {
+            "name": "Undo the last commit",
+            "command": "git reset --soft HEAD~1",
+            "tag": "git/history",
+            "note": "Keeps the changes",
+            "favourite": true
+        },
+        {
+            "name": "Free up a port",
+            "command": "lsof -ti tcp:?{port=3000} | xargs kill",
+            "tag": "network",
+            "note": "Stops whatever is using it",
+            "favourite": false
+        },
+        {
+            "name": "Follow the logs",
+            "command": "kubectl logs -f deploy/?{app=web} -n ?{env=@choice[dev,staging,prod]} --tail ?{lines=100}",
+            "tag": "kubernetes/debug",
+            "note": null,
+            "favourite": false
+        },
+        {
+            "name": "Add a test user",
+            "command": "psql app -c \"INSERT INTO users (id, name) VALUES ('?{@uuid}', '?{name=Ada}')\"",
+            "tag": "database",
+            "note": null,
+            "favourite": false
+        },
+        {
+            "name": "Find the largest files",
+            "command": "du -ah ?{path=.} | sort -rh | head -n ?{count=10}",
+            "tag": "files",
+            "note": null,
+            "favourite": false
+        },
+        {
+            "name": "Clean up Docker",
+            "command": "docker system prune --all --force",
+            "tag": "docker",
+            "note": "Removes unused images, containers and networks",
+            "favourite": false
+        },
+        {
+            "name": "Convert a video",
+            "command": "ffmpeg -i ?{input=video.mov} -vcodec libx264 -crf ?{quality=23} ?{output=video.mp4}",
+            "tag": "media",
+            "note": null,
+            "favourite": false
+        },
+        {
+            "name": "Greet",
+            "command": "echo \"Hello from CmdStack, ?{name=friend}! It is ?{@date[HH:MM]}.\"",
+            "tag": "demo",
+            "note": null,
+            "favourite": false
+        }
+    ]
+}
