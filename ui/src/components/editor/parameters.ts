@@ -23,6 +23,7 @@ import {
   hoverTooltip,
   ViewPlugin,
   ViewUpdate,
+  tooltips,
 } from '@codemirror/view';
 import { invoke } from '@tauri-apps/api/core';
 
@@ -271,6 +272,13 @@ export const parameterHighlighting: Extension = [
 export const parameters: Extension = [
   parameterHighlighting,
   autocompletion({ override: [completeParameters], icons: false }),
+  // Dialogs hide anything outside of them
+  tooltips({
+    tooltipSpace: ({ dom }) =>
+      (
+        dom.closest('[role=dialog]') ?? document.documentElement
+      ).getBoundingClientRect(),
+  }),
 ];
 
 /** Converts a position in a filled in command to the selection in the text it was made from */
