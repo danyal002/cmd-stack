@@ -5,7 +5,7 @@ use super::ParameterError;
 
 /// The types of parameters. The `@` separates these from default values and
 /// names, so types can be added without changing what existing commands do
-pub(super) const TYPE_NAMES: [&str; 8] = [
+pub(super) const TYPE_NAMES: [&str; 10] = [
     "@string",
     "@int",
     "@bool",
@@ -14,6 +14,8 @@ pub(super) const TYPE_NAMES: [&str; 8] = [
     "@date",
     "@timestamp",
     "@unix",
+    "@port",
+    "@words",
 ];
 
 /// A parameter filled in by the user which falls back to a default value. ex. `?{hello}`

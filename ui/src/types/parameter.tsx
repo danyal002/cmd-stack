@@ -9,6 +9,8 @@ export enum ParameterType {
   Date = 'Date',
   Timestamp = 'Timestamp',
   Unix = 'Unix',
+  Port = 'Port',
+  Words = 'Words',
 }
 
 export type Parameter = {
@@ -16,7 +18,7 @@ export type Parameter = {
   name: string | null;
 } & (
   | {
-      type: ParameterType.String | ParameterType.Int;
+      type: ParameterType.String | ParameterType.Int | ParameterType.Port;
       data: { min: number; max: number };
     }
   | { type: ParameterType.Default; data: { value: string } }
@@ -24,6 +26,7 @@ export type Parameter = {
   | { type: ParameterType.Date; data: { format: string; utc: boolean } }
   | { type: ParameterType.Timestamp; data: { utc: boolean } }
   | { type: ParameterType.Unix; data: { milliseconds: boolean } }
+  | { type: ParameterType.Words; data: { count: number } }
   | { type: ParameterType.Boolean | ParameterType.Uuid | ParameterType.Blank }
 );
 
@@ -59,9 +62,15 @@ export function describeGenerated(parameter: Parameter): string {
     case ParameterType.Date:
       return `Current time as ${parameter.data.format}${parameter.data.utc ? ' in UTC' : ''}`;
     case ParameterType.Timestamp:
-      return `Current time with its time zone${parameter.data.utc ? ' in UTC' : ''}`;
+      return parameter.data.utc
+        ? 'Current time in UTC'
+        : 'Current time with its time zone';
     case ParameterType.Unix:
       return `Current Unix time in ${parameter.data.milliseconds ? 'milliseconds' : 'seconds'}`;
+    case ParameterType.Port:
+      return `Free port, ${parameter.data.min} to ${parameter.data.max}`;
+    case ParameterType.Words:
+      return 'Random words, such as brave-otter';
     default:
       return '';
   }

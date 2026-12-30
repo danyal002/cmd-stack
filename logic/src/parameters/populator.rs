@@ -67,6 +67,9 @@ impl Logic {
                 SerializableParameter::Date(param) => param.generate_value(now),
                 SerializableParameter::Timestamp(param) => param.generate_value(now),
                 SerializableParameter::Unix(param) => param.generate_value(now),
+                SerializableParameter::Port(param) => {
+                    param.generate_value(rng.as_mut(), &generated_parameters)
+                }
                 kind => kind.generate_random_value(rng.as_mut()),
             };
             generated_parameters.push(generated_value);
