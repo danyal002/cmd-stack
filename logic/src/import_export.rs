@@ -1,5 +1,6 @@
 use data::{
     dal::{InsertCommandError, SelectAllCommandsError},
+    legacy_parameters::{NamedParameters, convert_parameters},
     models::InternalCommand,
 };
 use serde::{Deserialize, Serialize};
@@ -14,7 +15,17 @@ use crate::{Logic, command::normalize};
 
 #[derive(Debug, Serialize, Deserialize)]
 struct ImportExportFormat {
+    #[serde(default = "first_version")]
+    version: u32,
     commands: Vec<InternalCommand>,
+}
+
+/// Has to be increased if older versions of the app cannot use the exported commands
+const FORMAT_VERSION: u32 = 2;
+
+/// Exports did not include a version when parameters used the syntax `@{}`
+fn first_version() -> u32 {
+    1
 }
 
 #[derive(Error, Debug)]
@@ -33,6 +44,8 @@ pub enum ImportError {
     Serialize(#[from] serde_json::Error),
     #[error("Failed to read commands from file: {0}")]
     Read(String),
+    #[error("This file was exported by a newer version of CmdStack")]
+    NewerVersion,
     #[error("Failed to insert commands to the database: {0}")]
     Database(#[from] InsertCommandError),
 }
@@ -43,6 +56,7 @@ impl Logic {
     pub async fn create_export_json(&self, export_file_path: &Path) -> Result<(), ExportError> {
         let commands = self.dal.get_all_commands(false, false).await?;
         let export_data = ImportExportFormat {
+            version: FORMAT_VERSION,
             commands: commands
                 .into_iter()
                 .map(|command| command.internal_command)
@@ -60,6 +74,15 @@ impl Logic {
         let json_string =
             fs::read_to_string(import_file_path).map_err(|e| ImportError::Read(e.to_string()))?;
         let mut import_data: ImportExportFormat = serde_json::from_str(&json_string)?;
+        if import_data.version > FORMAT_VERSION {
+            return Err(ImportError::NewerVersion);
+        }
+        if import_data.version == first_version() {
+            for command in &mut import_data.commands {
+                command.command =
+                    convert_parameters(&command.command, NamedParameters::Unsupported);
+            }
+        }
         import_data.commands.iter_mut().for_each(normalize);
         import_data.commands.retain(|c| !c.command.is_empty());
 
@@ -146,6 +169,29 @@ mod tests {
                 .unwrap();
             let best = &results.first().expect(search).internal_command.command;
             assert!(best.starts_with(expected), "{search}: {best}");
+        }
+    }
+
+    #[test]
+    fn test_versions() {
+        let command =
+            r#"{"command":"echo `@{1}` @{int} ?{a}","tag":null,"note":null,"favourite":false}"#;
+        for (version, expected) in [
+            ("", Some("echo @{1} ?{@int} `?{a}`")),
+            (r#""version":2,"#, Some("echo `@{1}` @{int} ?{a}")),
+            (r#""version":99,"#, None),
+        ] {
+            let (logic, dir) = empty_stack();
+            let path = dir.path().join("stack.json");
+            fs::write(&path, format!(r#"{{{version}"commands":[{command}]}}"#)).unwrap();
+            assert_eq!(logic.import_data(&path).is_ok(), expected.is_some());
+
+            // Exporting and importing again does not change it
+            logic.create_export_json(&path).unwrap();
+            let _ = logic.import_data(&path);
+            for command in logic.list_commands(false, false).unwrap() {
+                assert_eq!(Some(command.internal_command.command.as_str()), expected);
+            }
         }
     }
 

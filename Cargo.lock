@@ -962,6 +962,7 @@ name = "data"
 version = "1.1.0"
 dependencies = [
  "dirs",
+ "regex",
  "sea-query",
  "serde",
  "sqlx",

@@ -5,14 +5,14 @@ import { useEffect, useState } from 'react';
 import { parameterColour } from './editor/script-viewer';
 
 const HINTS = [
-  { example: '@{}', description: 'You fill this in each time' },
+  { example: '?{}', description: 'You fill this in each time' },
   {
-    example: '@{branch=main}',
-    description: 'Has a name and a default. Use @{branch} to repeat it',
+    example: '?{branch=main}',
+    description: 'Has a name and a default. Use ?{branch} to repeat it',
   },
   {
-    example: '@{int[1,100]}',
-    description: 'Random number. There is also string, bool, and uuid',
+    example: '?{@int[1,100]}',
+    description: 'Random number. There is also @string, @bool, and @uuid',
   },
 ];
 
@@ -70,13 +70,13 @@ export function ParameterSummary({ command }: { command: string }) {
 function unnamedExample(parameter: Parameter): string {
   switch (parameter.type) {
     case ParameterType.Blank:
-      return '@{}';
+      return '?{}';
     case ParameterType.Default:
-      return `@{${parameter.data.value}}`;
+      return `?{${parameter.data.value}}`;
     case ParameterType.Boolean:
-      return '@{bool}';
+      return '?{@bool}';
     default:
-      return `@{${parameter.type.toLowerCase()}}`;
+      return `?{@${parameter.type.toLowerCase()}}`;
   }
 }
 

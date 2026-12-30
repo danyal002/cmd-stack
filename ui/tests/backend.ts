@@ -1,6 +1,6 @@
 /**
  * Replaces the Rust backend in the browser. It only behaves like the real one as far as the tests
- * need it to, ex. it only knows the `@{}`, `@{name}` and `@{name=default}` parameters. Everything
+ * need it to, ex. it only knows the `?{}`, `?{name}` and `?{name=default}` parameters. Everything
  * else about parameters is covered by the tests in Rust.
  */
 
@@ -84,10 +84,10 @@ export function installBackend({ commands, config }: BackendOptions) {
   const find = (id: number) => backend.commands.findIndex((c) => c.id === id);
 
   function parse(text: string) {
-    if (/@\{[^}]*$/m.test(text)) throw 'Missing }';
+    if (/\?\{[^}]*$/m.test(text)) throw 'Missing }';
     const parameters = new Map<string, any>();
     let blankCount = 0;
-    for (const [, content] of text.matchAll(/@\{([^}]*)\}/g)) {
+    for (const [, content] of text.matchAll(/\?\{([^}]*)\}/g)) {
       const [, name, value] = content.match(/^(\w+)=(.*)$/) ?? [];
       if (content === '') {
         parameters.set(`#${blankCount++}`, { name: null, type: 'Blank' });
@@ -140,7 +140,7 @@ export function installBackend({ commands, config }: BackendOptions) {
       const names = [...parse(command).keys()];
       let blankCount = 0;
       const text = command.replace(
-        /@\{([^}]*)\}/g,
+        /\?\{([^}]*)\}/g,
         (_: string, content: string) => {
           const name = content === '' ? `#${blankCount++}` : content;
           return paramValues[names.indexOf(name.replace(/=.*$/, ''))];

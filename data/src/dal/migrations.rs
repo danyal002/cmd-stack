@@ -1,19 +1,27 @@
 use super::sqlite::SqliteDbConnectionError;
-use sqlx::{AssertSqlSafe, SqlitePool};
+use crate::legacy_parameters::{NamedParameters, convert_parameters};
+use sqlx::{AssertSqlSafe, SqliteConnection, SqlitePool};
 use std::{
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
 };
 
-/// The statements which upgrade the database, in order. The `user_version` of a database is the
+enum Migration {
+    Sql(&'static str),
+    /// Converts the parameters in every command from `@{}` to `?{}`
+    ConvertParameters,
+}
+
+/// The steps which upgrade the database, in order. The `user_version` of a database is the
 /// number of migrations that have been applied to it.
 ///
-/// Released migrations must not be changed. Older versions of the app can be used with a newer
-/// database, so only add columns which are optional.
-const MIGRATIONS: [&str; 1] = [
+/// Released migrations must not be changed. Older versions of the app can open a newer database,
+/// so only add columns which are optional.
+const MIGRATIONS: [Migration; 2] = [
     // Databases from before migrations were added have a version of 0, but may have the table
-    r#"
+    Migration::Sql(
+        r#"
     CREATE TABLE IF NOT EXISTS "command" (
         "id" integer NOT NULL PRIMARY KEY AUTOINCREMENT,
         "command" varchar NOT NULL,
@@ -24,6 +32,8 @@ const MIGRATIONS: [&str; 1] = [
     );
     ALTER TABLE "command" ADD COLUMN "name" varchar;
     "#,
+    ),
+    Migration::ConvertParameters,
 ];
 
 pub(super) async fn migrate(
@@ -57,10 +67,18 @@ pub(super) async fn migrate(
     }
 
     for migration in &MIGRATIONS[version..] {
-        sqlx::raw_sql(*migration)
-            .execute(&mut *tx)
-            .await
-            .map_err(SqliteDbConnectionError::Migration)?;
+        match migration {
+            Migration::Sql(sql) => sqlx::raw_sql(*sql).execute(&mut *tx).await.map(|_| ()),
+            Migration::ConvertParameters => {
+                // Both features were added after v1.1.0, which has a version of 0
+                let named = match version {
+                    0 => NamedParameters::Unsupported,
+                    _ => NamedParameters::Supported,
+                };
+                convert_commands(&mut tx, named).await
+            }
+        }
+        .map_err(SqliteDbConnectionError::Migration)?;
     }
     let set_version = format!("PRAGMA user_version = {}", MIGRATIONS.len());
     sqlx::raw_sql(AssertSqlSafe(set_version))
@@ -71,6 +89,23 @@ pub(super) async fn migrate(
     tx.commit()
         .await
         .map_err(SqliteDbConnectionError::Migration)
+}
+
+async fn convert_commands(
+    connection: &mut SqliteConnection,
+    named: NamedParameters,
+) -> Result<(), sqlx::Error> {
+    let commands: Vec<(i64, String)> = sqlx::query_as("SELECT id, command FROM command")
+        .fetch_all(&mut *connection)
+        .await?;
+    for (id, command) in commands {
+        sqlx::query("UPDATE command SET command = ? WHERE id = ?")
+            .bind(convert_parameters(&command, named))
+            .bind(id)
+            .execute(&mut *connection)
+            .await?;
+    }
+    Ok(())
 }
 
 async fn version(
@@ -139,6 +174,13 @@ mod tests {
         path
     }
 
+    #[tokio::main]
+    async fn execute(path: &Path, sql: &'static str) {
+        let pool = connect(path).await;
+        sqlx::raw_sql(sql).execute(&pool).await.unwrap();
+        pool.close().await;
+    }
+
     fn open(path: &Path) -> SqliteDal {
         SqliteDal::new_with_custom_path(path.to_string_lossy().into_owned()).unwrap()
     }
@@ -197,6 +239,33 @@ mod tests {
         let backup = dir.path().join("database.backup.sqlite");
         assert_eq!(version_of(&backup), 0);
         assert_eq!(commands(&open(&backup)), expected());
+    }
+
+    #[test]
+    fn test_parameters_are_converted_once() {
+        // Named parameters were added along with the first migration
+        for (first_version, expected) in [
+            (0, "git diff HEAD@{1} A=?{b} ?{@int}"),
+            (1, "git diff HEAD@{1} ?{A=b} ?{@int}"),
+        ] {
+            let dir = TempDir::new().unwrap();
+            let path = old_database(&dir);
+            execute(
+                &path,
+                "UPDATE command SET command = 'git diff `HEAD@{1}` @{A=b} @{int}'",
+            );
+            if first_version == 1 {
+                execute(
+                    &path,
+                    "ALTER TABLE command ADD COLUMN name varchar; PRAGMA user_version = 1",
+                );
+            }
+            for _ in 0..2 {
+                for (.., command) in commands(&open(&path)) {
+                    assert_eq!(command.command, expected);
+                }
+            }
+        }
     }
 
     #[test]

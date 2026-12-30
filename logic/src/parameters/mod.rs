@@ -29,8 +29,6 @@ pub enum ParameterError {
     TypeParsing(String, String),
     #[error("This is not a valid parameter")]
     InvalidParameter,
-    #[error("`{0}` is a parameter type and cannot be used as a name")]
-    ReservedName(String),
     #[error("`{0}` is defined more than once with different values")]
     ConflictingDefinitions(String),
     #[error("Invalid regex pattern: {0} Error: {1}")]

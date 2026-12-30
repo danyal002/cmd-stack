@@ -212,14 +212,14 @@ mod tests {
 
     #[test]
     fn test_python_quotes_are_kept() {
-        let script = "#!/usr/bin/env python3\na = '@{body=}'\nb = \"@{name=}\"\nc = f'{a}'\n";
+        let script = "#!/usr/bin/env python3\na = '?{body=}'\nb = \"?{name=}\"\nc = f'{a}'\n";
         assert_eq!(format_script(script).unwrap().trim(), script.trim());
     }
 
     #[test]
     fn test_python() {
-        let script = "#!/usr/bin/env python3\nimport sys\ndef f( a,b ):\n  return a+b\nprint(f(@{x=1},'@{y=it's}'))";
-        let expected = "#!/usr/bin/env python3\nimport sys\n\n\ndef f(a, b):\n    return a + b\n\n\nprint(f(@{x=1}, '@{y=it's}'))";
+        let script = "#!/usr/bin/env python3\nimport sys\ndef f( a,b ):\n  return a+b\nprint(f(?{x=1},'?{y=it's}'))";
+        let expected = "#!/usr/bin/env python3\nimport sys\n\n\ndef f(a, b):\n    return a + b\n\n\nprint(f(?{x=1}, '?{y=it's}'))";
         assert_eq!(format_script(script).unwrap(), expected);
     }
 
@@ -227,21 +227,21 @@ mod tests {
     fn test_parameters_are_not_changed() {
         let script = "\
 if true; then
-sleep   @{int[1, 9]}
-@{cmd=ls  -a}   >  @{file=a  b}
-for x in @{} @{a}@{b=c;d}; do echo \"@{a}  $x\"; done
-git show   `HEAD@{1}`   `cat   @{file}`
-@{var}=1
-echo $((  @{n=3}+1 ))
+sleep   ?{@int[1, 9]}
+?{cmd=ls  -a}   >  ?{file=a  b}
+for x in ?{} ?{a}?{b=c;d}; do echo \"?{a}  $x\"; done
+git show   `HEAD?{1}`   `cat   ?{file}`
+?{var}=1
+echo $((  ?{n=3}+1 ))
 fi";
         let expected = "\
 if true; then
-  sleep @{int[1, 9]}
-  @{cmd=ls  -a} >@{file=a  b}
-  for x in @{} @{a}@{b=c;d}; do echo \"@{a}  $x\"; done
-  git show `HEAD@{1}` $(cat @{file})
-  @{var}=1
-  echo $((@{n=3} + 1))
+  sleep ?{@int[1, 9]}
+  ?{cmd=ls  -a} >?{file=a  b}
+  for x in ?{} ?{a}?{b=c;d}; do echo \"?{a}  $x\"; done
+  git show `HEAD?{1}` $(cat ?{file})
+  ?{var}=1
+  echo $((?{n=3} + 1))
 fi";
         assert_eq!(format_script(script).unwrap(), expected);
         assert_eq!(format_script(expected).unwrap(), expected);
@@ -249,7 +249,7 @@ fi";
 
     #[test]
     fn test_strings_and_heredocs_are_not_changed() {
-        let script = "cat <<EOF\n   keep  this @{a}\n\tand this\nEOF\necho 'a   b\n   c'";
+        let script = "cat <<EOF\n   keep  this ?{a}\n\tand this\nEOF\necho 'a   b\n   c'";
         assert_eq!(format_script(script).unwrap(), script);
     }
 

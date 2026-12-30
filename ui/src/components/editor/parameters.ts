@@ -197,24 +197,24 @@ const TYPE_COMPLETIONS: Completion[] = [
     detail: 'use a value more than once',
     apply: complete('${name}=${value}'),
   },
-  { label: 'int', detail: 'random number', apply: complete('int') },
+  { label: '@int', detail: 'random number', apply: complete('@int') },
   {
-    label: 'int[min,max]',
+    label: '@int[min,max]',
     detail: 'random number in a range',
-    apply: complete('int[${1},${10}]'),
+    apply: complete('@int[${1},${10}]'),
   },
-  { label: 'string', detail: 'random text', apply: complete('string') },
+  { label: '@string', detail: 'random text', apply: complete('@string') },
   {
-    label: 'string[min,max]',
+    label: '@string[min,max]',
     detail: 'random text with a length',
-    apply: complete('string[${5},${10}]'),
+    apply: complete('@string[${5},${10}]'),
   },
-  { label: 'bool', detail: 'random true or false', apply: complete('bool') },
-  { label: 'uuid', detail: 'random UUID', apply: complete('uuid') },
+  { label: '@bool', detail: 'random true or false', apply: complete('@bool') },
+  { label: '@uuid', detail: 'random UUID', apply: complete('@uuid') },
 ];
 
 function completeParameters(context: CompletionContext) {
-  const match = context.matchBefore(/@\{[\w-]*/);
+  const match = context.matchBefore(/\?\{@?[\w-]*/);
   if (!match) return null;
 
   const usages = context.state.field(usagesField);
@@ -231,7 +231,7 @@ function completeParameters(context: CompletionContext) {
   return {
     from: match.from + 2,
     options: [...nameCompletions, ...TYPE_COMPLETIONS],
-    validFor: /^[\w-]*$/,
+    validFor: /^@?[\w-]*$/,
   };
 }
 

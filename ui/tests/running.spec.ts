@@ -1,8 +1,8 @@
 import { expect, test } from './app';
 
 const COMMANDS = [
-  { name: 'Remove', command: 'rm @{path=old} && echo @{path}' },
-  { name: 'Broken', command: 'echo @{' },
+  { name: 'Remove', command: 'rm ?{path=old} && echo ?{path}' },
+  { name: 'Broken', command: 'echo ?{' },
   { name: 'Shell', command: '#!/bin/bash\ncd a\nls' },
   { name: 'Python', command: '#!/usr/bin/env python3\nprint(1)' },
 ];

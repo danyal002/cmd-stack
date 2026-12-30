@@ -67,7 +67,7 @@ function unnamedLabel(parameters: Parameter[], index: number): string {
   const type =
     parameters[index].type === ParameterType.Default ? 'Default' : 'Blank';
 
-  return `${type} @{${number}}`;
+  return `${type} ?{${number}}`;
 }
 
 interface ParamProps {

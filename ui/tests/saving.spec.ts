@@ -82,7 +82,7 @@ test('a command that cannot be saved does not undo a new name', async ({
   await app.open({ commands: COMMANDS });
   await app.pause('update_command');
   await app.select('First');
-  await app.edit('echo @{');
+  await app.edit('echo ?{');
   await page.getByTitle('Edit name').click();
   await page.keyboard.type('Renamed');
   // Clicking save also saves the name, since the field loses focus
