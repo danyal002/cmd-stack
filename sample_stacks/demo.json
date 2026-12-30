@@ -1,43 +1,44 @@
 {
+    "version": 2,
     "commands": [
         {
-            "command": "git clone https://github.com/@{string[3,8]}/@{string[3,8]}.git",
+            "command": "git clone https://github.com/?{@string[3,8]}/?{@string[3,8]}.git",
             "tag": "git/clone",
             "note": "Clones a repository from GitHub to your local machine. Great for quickly starting on a project.",
             "favourite": true
         },
         {
-            "command": "git pull origin @{string[3,8]}",
+            "command": "git pull origin ?{@string[3,8]}",
             "tag": "git/pull",
             "note": "Pulls the latest changes from the specified branch. Keep your local copy up-to-date.",
             "favourite": false
         },
         {
-            "command": "git checkout -b @{string[3,12]}",
+            "command": "git checkout -b ?{@string[3,12]}",
             "tag": "git/branch",
             "note": "Creates and checks out a new branch. Useful for working on new features separately.",
             "favourite": false
         },
         {
-            "command": "git commit -am '@{string[5,20]}'",
+            "command": "git commit -am '?{@string[5,20]}'",
             "tag": "git/commit",
             "note": "Commits changes with a meaningful message. Always write descriptive commit messages!",
             "favourite": false
         },
         {
-            "command": "git push origin @{string[3,12]}",
+            "command": "git push origin ?{@string[3,12]}",
             "tag": "git/push",
             "note": "Pushes the current branch to the remote repository.",
             "favourite": false
         },
         {
-            "command": "docker run --name @{string} -e POSTGRES_PASSWORD=@{string[6,12]} -d postgres",
+            "command": "docker run --name ?{@string} -e POSTGRES_PASSWORD=?{@string[6,12]} -d postgres",
             "tag": "docker/databases/postgres",
             "note": "Starts a PostgreSQL container for local development. Ensure you update your credentials.",
             "favourite": true
         },
         {
-            "command": "docker build -t @{string}:@{string} .",
+            "command": "docker build -t ?{@string}:?{@string} .",
             "tag": "docker/build",
             "note": "Builds a Docker image tagged with the given name and version from your Dockerfile in the current directory.",
             "favourite": false
@@ -55,13 +56,13 @@
             "favourite": true
         },
         {
-            "command": "docker logs @{}",
+            "command": "docker logs ?{}",
             "tag": "docker/logs",
             "note": "Fetches logs from a Docker container. Replace the token with the actual container ID.",
             "favourite": false
         },
         {
-            "command": "aws s3 ls s3://@{}/",
+            "command": "aws s3 ls s3://?{}/",
             "tag": "aws/s3",
             "note": "Lists the contents of an S3 bucket. Replace the token with your bucket name.",
             "favourite": false
@@ -79,31 +80,31 @@
             "favourite": false
         },
         {
-            "command": "kubectl get pods --namespace=@{}",
+            "command": "kubectl get pods --namespace=?{}",
             "tag": "kubernetes/pods",
             "note": "Lists all pods in a specific namespace. Replace the token with your target namespace.",
             "favourite": true
         },
         {
-            "command": "kubectl describe pod @{string} --namespace=@{string}",
+            "command": "kubectl describe pod ?{@string} --namespace=?{@string}",
             "tag": "kubernetes/pods",
             "note": "Provides detailed information about a specific pod. Replace tokens with the pod name and namespace.",
             "favourite": false
         },
         {
-            "command": "kubectl logs @{string} --namespace=@{string}",
+            "command": "kubectl logs ?{@string} --namespace=?{@string}",
             "tag": "kubernetes/logs",
             "note": "Shows logs for a given pod to help with debugging issues. Replace tokens accordingly.",
             "favourite": false
         },
         {
-            "command": "kubectl apply -f @{}",
+            "command": "kubectl apply -f ?{}",
             "tag": "kubernetes/deployments",
             "note": "Deploys or updates resources defined in a YAML file. Replace the blank token with your file name.",
             "favourite": false
         },
         {
-            "command": "gcloud auth login --PASWORD @{string}",
+            "command": "gcloud auth login --PASWORD ?{@string}",
             "tag": "gcloud/auth",
             "note": "Authenticates the Google Cloud CLI with your Google account.",
             "favourite": false
@@ -121,19 +122,19 @@
             "favourite": false
         },
         {
-            "command": "ssh @{string}@{string}.com",
+            "command": "ssh ?{@string}?{@string}.com",
             "tag": "ssh/production",
             "note": "Connects to a production server. The first token represents the user and the second the domain.",
             "favourite": true
         },
         {
-            "command": "ssh @{string}@@{string}.com",
+            "command": "ssh ?{@string}@?{@string}.com",
             "tag": "ssh/staging",
             "note": "Connects to a staging server. Make sure to verify the server details before connecting.",
             "favourite": false
         },
         {
-            "command": "ssh -i ~/.ssh/@{} @{string}@@{string}",
+            "command": "ssh -i ~/.ssh/?{} ?{@string}@?{@string}",
             "tag": "ssh/aws",
             "note": "Connects to an AWS instance using a specific SSH key. Replace tokens with your key filename, user, and server.",
             "favourite": false
@@ -157,13 +158,13 @@
             "favourite": false
         },
         {
-            "command": "pip install @{string}",
+            "command": "pip install ?{@string}",
             "tag": "python/pip",
             "note": "Installs a Python package. Replace the token with the package name.",
             "favourite": false
         },
         {
-            "command": "pip freeze > @{}.txt",
+            "command": "pip freeze > ?{}.txt",
             "tag": "python/pip",
             "note": "Exports the list of installed packages to a requirements file.",
             "favourite": false
@@ -193,25 +194,25 @@
             "favourite": false
         },
         {
-            "command": "ansible-playbook @{}",
+            "command": "ansible-playbook ?{}",
             "tag": "ansible/deploy",
             "note": "Runs a playbook to deploy your application or infrastructure changes. Replace the blank token with your playbook file.",
             "favourite": false
         },
         {
-            "command": "curl -X GET https://api.@{string}.com/@{string}",
+            "command": "curl -X GET https://api.?{@string}.com/?{@string}",
             "tag": "curl/api/testing",
             "note": "Sends a GET request to test an API endpoint. Replace tokens with the appropriate API domain and endpoint.",
             "favourite": false
         },
         {
-            "command": "curl -X POST -d '{\"@{string}\": \"@{string}\"}' https://api.@{}.com/@{string}",
+            "command": "curl -X POST -d '{\"?{@string}\": \"?{@string}\"}' https://api.?{}.com/?{@string}",
             "tag": "curl/api/testing",
             "note": "Sends a POST request with JSON data to an API endpoint. Adjust tokens as needed.",
             "favourite": false
         },
         {
-            "command": "vim ~/.config/@{}",
+            "command": "vim ~/.config/?{}",
             "tag": "vim/config",
             "note": "Opens a configuration file for editing. Replace the token with the actual config filename.",
             "favourite": false
@@ -241,13 +242,13 @@
             "favourite": false
         },
         {
-            "command": "tmux new -s @{string}",
+            "command": "tmux new -s ?{@string}",
             "tag": "tmux/sessions",
             "note": "Starts a new tmux session with the specified session name.",
             "favourite": false
         },
         {
-            "command": "tmux attach -t @{string}",
+            "command": "tmux attach -t ?{@string}",
             "tag": "tmux/sessions",
             "note": "Reattaches to an existing tmux session. Replace the token with your session name.",
             "favourite": false
@@ -259,13 +260,13 @@
             "favourite": false
         },
         {
-            "command": "scp @{string} @{string}@{string}:/@{string}",
+            "command": "scp ?{@string} ?{@string}?{@string}:/?{@string}",
             "tag": "ssh/scp",
             "note": "Transfers a file to a remote server using SCP. Tokens represent the local file, remote user, server, and destination path.",
             "favourite": false
         },
         {
-            "command": "scp @{string}@{string}:/@{string} @{string}",
+            "command": "scp ?{@string}?{@string}:/?{@string} ?{@string}",
             "tag": "ssh/scp",
             "note": "Downloads a file from a remote server. Replace tokens with the appropriate remote user, server, file path, and local destination.",
             "favourite": false
@@ -283,19 +284,19 @@
             "favourite": false
         },
         {
-            "command": "pytest @{string}",
+            "command": "pytest ?{@string}",
             "tag": "python/testing/pytest",
             "note": "Runs tests in the specified directory. Replace the token with the path to your tests.",
             "favourite": false
         },
         {
-            "command": "pytest --maxfail=@{int} --disable-warnings -q",
+            "command": "pytest --maxfail=?{@int} --disable-warnings -q",
             "tag": "python/testing/pytest",
             "note": "Runs tests in quiet mode, stopping at the first failure and suppressing warnings. Adjust the max fail count as needed.",
             "favourite": false
         },
         {
-            "command": "mysql -u @{string} -p",
+            "command": "mysql -u ?{@string} -p",
             "tag": "databases/mysql",
             "note": "Connects to a MySQL server using the specified user. The password prompt follows.",
             "favourite": false
@@ -319,49 +320,49 @@
             "favourite": false
         },
         {
-            "command": "rsync -avz @{string} @{string}",
+            "command": "rsync -avz ?{@string} ?{@string}",
             "tag": "backup/rsync",
             "note": "Synchronizes files from a source directory to a backup directory. Adjust the tokens to match your paths.",
             "favourite": true
         },
         {
-            "command": "rsync -avz --delete @{string} @{string}",
+            "command": "rsync -avz --delete ?{@string} ?{@string}",
             "tag": "backup/rsync",
             "note": "Synchronizes files and deletes destination files that no longer exist in the source. Replace tokens with your paths.",
             "favourite": false
         },
         {
-            "command": "ssh -p @{int[1024,65535]} @{string}@{string}.com",
+            "command": "ssh -p ?{@int[1024,65535]} ?{@string}?{@string}.com",
             "tag": "ssh/production",
             "note": "Connects to a production server on a specific port. The integer token generates a port number between 1024 and 65535.",
             "favourite": false
         },
         {
-            "command": "nc -l -p @{int} ",
+            "command": "nc -l -p ?{@int} ",
             "tag": "network/netcat",
-            "note": "Starts a netcat listener on a randomly generated port. The token @{int} will be replaced with a port number.",
+            "note": "Starts a netcat listener on a randomly generated port. The token ?{@int} will be replaced with a port number.",
             "favourite": false
         },
         {
-            "command": "python -m http.server @{int[8000,9000]}",
+            "command": "python -m http.server ?{@int[8000,9000]}",
             "tag": "python/http",
             "note": "Starts a simple HTTP server on a port between 8000 and 9000.",
             "favourite": false
         },
         {
-            "command": "curl -I http://localhost:@{int[1024,65535]}",
+            "command": "curl -I http://localhost:?{@int[1024,65535]}",
             "tag": "curl/api/testing",
             "note": "Sends a HEAD request to a local server on a port generated between 1024 and 65535.",
             "favourite": false
         },
         {
-            "command": "ping -c @{int[1,10]} 8.8.8.8",
+            "command": "ping -c ?{@int[1,10]} 8.8.8.8",
             "tag": "system/network",
             "note": "Pings 8.8.8.8 with a count between 1 and 10 to test network connectivity.",
             "favourite": false
         },
         {
-            "command": "netstat -an | grep :@{int[1024,65535]}",
+            "command": "netstat -an | grep :?{@int[1024,65535]}",
             "tag": "system/network",
             "note": "Checks for network connections on a port between 1024 and 65535.",
             "favourite": false

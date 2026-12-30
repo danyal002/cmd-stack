@@ -86,6 +86,20 @@ test('remembers whether to wrap lines', async ({ app, page }) => {
   await expect(app.text).not.toHaveClass(/cm-lineWrapping/);
 });
 
+test('suggests names and types of parameters', async ({ app, page }) => {
+  await app.open();
+  await app.openAddDialog();
+  await page.keyboard.type('ls ?{');
+  const options = page.locator('.cm-tooltip-autocomplete li');
+  for (const name of ['name=value', '@int[min,max]', '@string[min,max]']) {
+    await expect(options.filter({ hasText: name })).toBeVisible();
+  }
+  await page.keyboard.type('@uu');
+  await expect(options).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(app.text).toHaveText('ls ?{@uuid}');
+});
+
 test.describe('in another editor', () => {
   const ID = 2;
 

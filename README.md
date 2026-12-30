@@ -22,50 +22,56 @@ CmdStack has the following features:
 One of the standout features of CmdStack is its ability to dynamically customize commands saved in your stack through the use of random value generation and interactive input. This has the benefit of increasing the flexibility of your saved commands. You can leverage this feature by using the following syntax:
 
 -   **Non-Blank Parameters:** (For random value generation)
-    -   **String:** `@{string[min,max]}`
-    -   **Integer:** `@{int[min,max]}`
-    -   **Boolean:** `@{bool}`
-    -   **UUID:** `@{uuid}`
--   **Blank Parameter:** `@{}` (For interactive input)
--   **Default Parameter:** `@{hello}` (For interactive input, using `hello` if nothing is entered)
--   **Named Parameter:** `@{name=hello}` (Can be used again with `@{name}`)
+    -   **String:** `?{@string[min,max]}`
+    -   **Integer:** `?{@int[min,max]}`
+    -   **Boolean:** `?{@bool}`
+    -   **UUID:** `?{@uuid}`
+-   **Blank Parameter:** `?{}` (For interactive input)
+-   **Default Parameter:** `?{hello}` (For interactive input, using `hello` if nothing is entered)
+-   **Named Parameter:** `?{name=hello}` (Can be used again with `?{name}`)
 
 For non-blank parameters, CmdStack will dynamically substitute placeholders with random strings, integers, booleans, etc. in the selected command.
 
 For blank parameters, you will be asked for input when selecting a command. The inputs you provide will replace the blank parameter in the command.
 
-For default parameters, you will also be asked for input, but you can leave it empty to use the default value. The parameter type names (`string`, `int`, `bool` and `uuid`), as well as `boolean`, are reserved and cannot be used as default values. A default value cannot contain `}`.
+For default parameters, you will also be asked for input, but you can leave it empty to use the default value. A default value cannot contain `}`.
+
+An `@` means that CmdStack provides the value. Without it, the text is your own, so `?{int}` is a default parameter with the value `int`.
 
 To use the same value more than once, give the parameter a name. You are only asked for it once:
 
 ```
-docker build -t @{app=}:@{version=latest} . && docker push @{app}:@{version}
+docker build -t ?{app=}:?{version=latest} . && docker push ?{app}:?{version}
 ```
 
-Any parameter can be named by adding `name=` before it, such as `@{id=uuid}`, `@{port=int[3000,3999]}`, or `@{app=}` for a blank parameter. Names can contain letters, numbers, `_` and `-`, and cannot be a reserved name. If a name is not defined in the command, `@{name}` is a default parameter.
+Any parameter can be named by adding `name=` before it, such as `?{id=@uuid}`, `?{port=@int[3000,3999]}`, or `?{app=}` for a blank parameter. Names can contain letters, numbers, `_` and `-`. If a name is not defined in the command, `?{name}` is a default parameter.
 
-If your command contains `@{...}` that is not a parameter, such as a git ref, wrap the word in backticks. The backticks are removed from the resultant command:
+If your command contains `?{...}` that is not a parameter, wrap the word in backticks. The backticks are removed from the resultant command:
 
 ```
-git diff `HEAD@{1}` @{main}
+ls `file?{a,b}` ?{path}
 ```
 
-This only applies to backticks around a single word containing `@{...}`. Other backticks, such as `` echo `cat @{file}` ``, are left alone. To run a single word as a command substitution, use `$(@{command})`. When adding a command containing backticks from your terminal, wrap it in single quotes so that your shell does not interpret them.
+This only applies to backticks around a single word containing `?{...}`. Other backticks, such as `` echo `cat ?{file}` ``, are left alone. To run a single word as a command substitution, use `$(?{command})`. When adding a command from your terminal, wrap it in single quotes so that your shell does not interpret any of these characters.
 
-For `@{string[min,max]}` and `@{int[min,max]}`, the `[min,max]` arguments are optional. If they are excluded, the default is `[5,10]`.
+For `?{@string[min,max]}` and `?{@int[min,max]}`, the `[min,max]` arguments are optional. If they are excluded, the default is `[5,10]`.
+
+#### Parameters from v1.1.0 and earlier
+
+The syntax used to be `@{...}`, without an `@` before the types. When you start a newer version for the first time, it converts your commands, and keeps a copy of the previous database next to it as `database.backup.sqlite`. Older exports are converted when you import them. Older versions of CmdStack do not know the new syntax, so do not use them with the same database.
 
 #### Example
 
 Suppose you saved the following command in CmdStack.
 
 ```
-aws rds create-db-instance –db-instance-identifier @{string[5,9]} –allocated-storage @{} –db-instance-class db.t2.micro –port @{int[5432,5439]}
+aws rds create-db-instance –db-instance-identifier ?{@string[5,9]} –allocated-storage ?{} –db-instance-class db.t2.micro –port ?{@int[5432,5439]}
 ```
 
 This command has two non-blank parameters and one blank parameter. The non-blank parameters are:
 
-1. `@{string[5,9]}` - A string parameter that is between 5 and 9 characters long
-2. `@{int[5432,5439]}` - An integer parameter that lies between 5432 and 5439
+1. `?{@string[5,9]}` - A string parameter that is between 5 and 9 characters long
+2. `?{@int[5432,5439]}` - An integer parameter that lies between 5432 and 5439
 
 When this command is viewed in the GUI or selected in the CLI, the non-blank parameters will be replaced with randomly generated values and the blank parameter will be populated with user input. If the value "256" is supplied for the blank parameter, the following might be the resultant command:
 
@@ -80,8 +86,8 @@ A command with more than one line is a script, and supports the same parameters:
 ```bash
 #!/bin/bash
 set -e
-docker build -t "@{app=}:@{version=latest}" .
-docker push "@{app}:@{version}"
+docker build -t "?{app=}:?{version=latest}" .
+docker push "?{app}:?{version}"
 ```
 
 Scripts are run by the program in their first line, such as `#!/usr/bin/env python3`, or by `bash` if they do not have one. They run in their own shell, so using `cd` or `export` in a script does not affect your terminal. To keep these changes, choose **Run in current shell** from the menu next to the play button in the GUI. If the script calls `exit`, your shell closes too, and options such as `set -e` stay on after the script finishes.
@@ -175,7 +181,7 @@ You can specify the search parameters directly in the CLI command. Alternatively
 
 After you have entered your search parameters, you will be presented with a list of matching commands. Navigate the list and select your desired command. If the command contains blank parameters, you will be prompted to fill them in.
 
-> **_NOTE:_** The blank parameters will be numbered starting from 1 (`@{1}`, `@{2}` and so on). This is done to help you locate where your input will be substituted into the selected command.
+> **_NOTE:_** The blank parameters will be numbered starting from 1 (`?{1}`, `?{2}` and so on). This is done to help you locate where your input will be substituted into the selected command.
 
 Once you have populated every blank parameter, you will be presented with the following inputs:
 

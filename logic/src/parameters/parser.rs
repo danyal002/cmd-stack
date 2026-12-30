@@ -35,7 +35,7 @@ impl SerializableParameter {
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Parameter {
-    /// The name is None for parameters which are only used once. ex. `@{hello}`
+    /// The name is None for parameters which are only used once. ex. `?{hello}`
     pub name: Option<String>,
     #[serde(flatten)]
     pub kind: SerializableParameter,
@@ -212,7 +212,7 @@ mod tests {
     fn test_parse_parameters() {
         let logic = Logic::try_default().unwrap();
 
-        let ret = logic.parse_parameters("cmd @{bool} @{int} @{string} @{}");
+        let ret = logic.parse_parameters("cmd ?{@bool} ?{@int} ?{@string} ?{}");
         assert!(ret.is_ok());
         let ParsedCommand {
             text, parameters, ..
@@ -244,7 +244,7 @@ mod tests {
     fn test_parse_parameter_blank() {
         let logic = Logic::try_default().unwrap();
 
-        let ret = logic.parse_parameter("@{}".to_string());
+        let ret = logic.parse_parameter("?{}".to_string());
         assert!(ret.is_ok());
         assert!(matches!(ret.unwrap(), SerializableParameter::Blank));
     }
@@ -253,7 +253,7 @@ mod tests {
     fn test_parse_parameter_int() {
         let logic = Logic::try_default().unwrap();
 
-        let ret = logic.parse_parameter("@{int}".to_string());
+        let ret = logic.parse_parameter("?{@int}".to_string());
         assert!(ret.is_ok());
         assert!(matches!(ret.unwrap(), SerializableParameter::Int(_)));
     }
@@ -262,7 +262,7 @@ mod tests {
     fn test_parse_parameter_string() {
         let logic = Logic::try_default().unwrap();
 
-        let ret = logic.parse_parameter("@{string}".to_string());
+        let ret = logic.parse_parameter("?{@string}".to_string());
         assert!(ret.is_ok());
         assert!(matches!(ret.unwrap(), SerializableParameter::String(_)));
     }
@@ -271,7 +271,7 @@ mod tests {
     fn test_parse_parameter_boolean() {
         let logic = Logic::try_default().unwrap();
 
-        let ret = logic.parse_parameter("@{bool}".to_string());
+        let ret = logic.parse_parameter("?{@bool}".to_string());
         assert!(ret.is_ok());
         assert!(matches!(ret.unwrap(), SerializableParameter::Boolean(_)));
     }

@@ -3,14 +3,19 @@ use std::str::FromStr;
 
 use super::ParameterError;
 
-/// Names which cannot be used as a default value or to name a parameter. "boolean" is not a parameter type, but is
-/// reserved because it was one before `@{bool}`, and is most likely a mistake
-pub(super) const RESERVED_NAMES: [&str; 5] = ["string", "int", "bool", "boolean", "uuid"];
+/// The types of parameters which generate a value. The `@` separates these from default values and
+/// names, so types can be added without changing what existing commands do
+pub(super) const TYPE_NAMES: [&str; 4] = ["@string", "@int", "@bool", "@uuid"];
 
-/// A parameter filled in by the user which falls back to a default value. ex. `@{hello}`
+/// A parameter filled in by the user which falls back to a default value. ex. `?{hello}`
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 pub struct DefaultParameter {
     pub value: String,
+}
+
+/// Returns the text before any arguments. ex. `@int` for `@int[1,5]`
+pub(super) fn type_name(value: &str) -> &str {
+    value.split('[').next().unwrap_or_default().trim()
 }
 
 impl FromStr for DefaultParameter {
@@ -18,15 +23,14 @@ impl FromStr for DefaultParameter {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let value = s
-            .strip_prefix("@{")
+            .strip_prefix("?{")
             .and_then(|s| s.strip_suffix('}'))
             .map(str::trim)
             .ok_or(ParameterError::InvalidParameter)?;
 
-        // Reject malformed typed parameters, such as `@{int[5,1]}`, instead of
+        // Reject malformed typed parameters, such as `?{@int[5,1]}`, instead of
         // silently treating them as default values
-        let name = value.split('[').next().unwrap_or_default().trim();
-        if value.is_empty() || RESERVED_NAMES.contains(&name) {
+        if value.is_empty() || TYPE_NAMES.contains(&type_name(value)) {
             return Err(ParameterError::InvalidParameter);
         }
 
@@ -53,11 +57,12 @@ mod tests {
     #[test]
     fn test_from_str() {
         for (input, expected) in [
-            ("@{hello}", "hello"),
-            ("@{ hello world }", "hello world"),
-            ("@{8080}", "8080"),
-            ("@{internal}", "internal"),
-            ("@{https://example.com/a?b=c}", "https://example.com/a?b=c"),
+            ("?{hello}", "hello"),
+            ("?{ hello world }", "hello world"),
+            ("?{8080}", "8080"),
+            ("?{int}", "int"),
+            ("?{@types/node}", "@types/node"),
+            ("?{https://example.com/a?b=c}", "https://example.com/a?b=c"),
         ] {
             assert_eq!(DefaultParameter::from_str(input).unwrap().value, expected);
         }
@@ -66,12 +71,11 @@ mod tests {
     #[test]
     fn test_from_str_errors() {
         for input in [
-            "@{}",
-            "@{  }",
-            "@{int[5,1]}",
-            "@{string[a]}",
-            "@{uuid[3,4]}",
-            "@{boolean}",
+            "?{}",
+            "?{  }",
+            "?{@int[5,1]}",
+            "?{@string[a]}",
+            "?{@uuid[3,4]}",
         ] {
             assert!(DefaultParameter::from_str(input).is_err(), "{input}");
         }

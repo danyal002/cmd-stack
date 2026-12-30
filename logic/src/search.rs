@@ -199,12 +199,12 @@ mod tests {
         vec![
             command(
                 1,
-                "docker logs @{}",
+                "docker logs ?{}",
                 "docker/logs",
                 "Fetch container output",
             ),
             command(2, "docker ps -a", "docker/ps", "List containers"),
-            command(3, "kubectl logs @{string}", "kubernetes/logs", ""),
+            command(3, "kubectl logs ?{@string}", "kubernetes/logs", ""),
             command(4, "git push origin main", "git/push", "Mentions docker"),
             command(5, "psql -h localhost", "postgres", ""),
         ]

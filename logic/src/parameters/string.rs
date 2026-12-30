@@ -21,7 +21,7 @@ impl Default for StringParameter {
 
 impl FromStrWithConfig for StringParameter {
     fn from_str(s: &str, config: &Config) -> Result<Self, ParameterError> {
-        let string_param_regex = r"@\{string(?:\[(?P<min>(\d+)),\s*(?P<max>(\d+))\])?\}";
+        let string_param_regex = r"\?\{@string(?:\[(?P<min>(\d+)),\s*(?P<max>(\d+))\])?\}";
         let re = Regex::new(string_param_regex).map_err(|e| {
             ParameterError::InvalidRegex(string_param_regex.to_string(), e.to_string())
         })?;
@@ -89,7 +89,7 @@ mod tests {
 
     #[test]
     fn test_from_str_no_params() {
-        let ret = StringParameter::from_str("@{string}", &Config::default());
+        let ret = StringParameter::from_str("?{@string}", &Config::default());
         assert!(ret.is_ok());
         let param = ret.unwrap();
         assert_eq!(param.min, 5);
@@ -98,13 +98,13 @@ mod tests {
 
     #[test]
     fn test_from_str_params() {
-        let ret = StringParameter::from_str("@{string[99, 100]}", &Config::default());
+        let ret = StringParameter::from_str("?{@string[99, 100]}", &Config::default());
         assert!(ret.is_ok());
         let param = ret.unwrap();
         assert_eq!(param.min, 99);
         assert_eq!(param.max, 100);
 
-        let ret = StringParameter::from_str("@{string[0, 0]}", &Config::default());
+        let ret = StringParameter::from_str("?{@string[0, 0]}", &Config::default());
         assert!(ret.is_ok());
         let param = ret.unwrap();
         assert_eq!(param.min, 0);
@@ -114,27 +114,27 @@ mod tests {
     #[test]
     fn test_from_str_errors() {
         // Min and max swapped
-        let ret = StringParameter::from_str("@{string[1, 0]}", &Config::default());
+        let ret = StringParameter::from_str("?{@string[1, 0]}", &Config::default());
         assert!(ret.is_err());
 
         // Max missing
-        let ret = StringParameter::from_str("@{string[1, ]}", &Config::default());
+        let ret = StringParameter::from_str("?{@string[1, ]}", &Config::default());
         assert!(ret.is_err());
 
         // Min missing
-        let ret = StringParameter::from_str("@{string[, 1]}", &Config::default());
+        let ret = StringParameter::from_str("?{@string[, 1]}", &Config::default());
         assert!(ret.is_err());
 
         // Min and max missing
-        let ret = StringParameter::from_str("@{string[, ]}", &Config::default());
+        let ret = StringParameter::from_str("?{@string[, ]}", &Config::default());
         assert!(ret.is_err());
 
         // Bracket missing
-        let ret = StringParameter::from_str("@{string[0, 1}", &Config::default());
+        let ret = StringParameter::from_str("?{@string[0, 1}", &Config::default());
         assert!(ret.is_err());
 
         // Incorrect type
-        let ret = StringParameter::from_str("@{int[0, 1]}", &Config::default());
+        let ret = StringParameter::from_str("?{@int[0, 1]}", &Config::default());
         assert!(ret.is_err());
     }
 }

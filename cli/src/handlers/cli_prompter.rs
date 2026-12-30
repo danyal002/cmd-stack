@@ -168,7 +168,7 @@ impl Cli {
                     Some(name) => name.clone(),
                     None => {
                         blank_index += 1;
-                        format!("@{{{blank_index}}}")
+                        format!("?{{{blank_index}}}")
                     }
                 };
                 let prompt_text = format_output(&format!("<bold>Fill in {label}:</bold>"));

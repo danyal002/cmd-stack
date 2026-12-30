@@ -198,7 +198,7 @@ impl Logic {
 
     /// Numbers the parameters that the user fills in, so they can be located in the command
     ///
-    /// ex. 'git commit \"@{} @{wip}\"' becomes 'git commit \"@{1} @{2: wip}\"'.
+    /// ex. 'git commit \"?{} ?{wip}\"' becomes 'git commit \"?{1} ?{2: wip}\"'.
     /// Named parameters are not numbered since they can be located by their name.
     pub fn index_parameters_for_display(&self, command: &str) -> (Vec<String>, Vec<String>) {
         let mut indexed_params = Vec::new();
@@ -228,11 +228,11 @@ impl Logic {
                 (Some(_), Ok(p)) if p.is_user_provided() => param.to_string(),
                 (None, Ok(SerializableParameter::Blank)) => {
                     param_num += 1;
-                    format!("@{{{param_num}}}")
+                    format!("?{{{param_num}}}")
                 }
                 (None, Ok(SerializableParameter::Default(p))) => {
                     param_num += 1;
-                    format!("@{{{param_num}: {}}}", p.value)
+                    format!("?{{{param_num}: {}}}", p.value)
                 }
                 // Everything else is displayed as is
                 _ => {
@@ -306,7 +306,7 @@ mod tests {
 
         let mut invalid_command = InternalCommand {
             name: None,
-            command: "@{int[5,1]}".to_string(),
+            command: "?{@int[5,1]}".to_string(),
             tag: None,
             note: None,
             favourite: false,
@@ -322,7 +322,7 @@ mod tests {
         assert!(result.is_ok());
 
         // Now an invalid command
-        invalid_command.command = "@{uuid[3,4]}".to_string();
+        invalid_command.command = "?{@uuid[3,4]}".to_string();
 
         let list_commands_result = logic.list_commands(false, false);
         let commands = list_commands_result.unwrap();
@@ -332,7 +332,7 @@ mod tests {
         assert!(result.is_err());
 
         // Now a valid command
-        invalid_command.command = "@{int}".to_string();
+        invalid_command.command = "?{@int}".to_string();
 
         let result = logic.update_command(commands[0].id, invalid_command.clone());
         assert!(result.is_ok());
@@ -587,7 +587,7 @@ mod tests {
 
         let command = InternalCommand {
             name: None,
-            command: "echo @{int}".to_string(),
+            command: "echo ?{@int}".to_string(),
             tag: None,
             note: None,
             favourite: false,
@@ -607,7 +607,7 @@ mod tests {
         );
         assert!(generated_param_result.is_ok());
         let (generated_param, generated_parameters) = generated_param_result.unwrap();
-        assert_ne!(generated_param, "echo @{int}");
+        assert_ne!(generated_param, "echo ?{@int}");
         assert_eq!(generated_parameters.len(), 1);
     }
 
@@ -625,11 +625,11 @@ mod tests {
         assert!(dal.is_ok());
         let logic = Logic::new(dal.unwrap()).unwrap();
 
-        let ret = logic.replace_parameters("echo @{} @{int}".to_string(), vec!["a".to_string()]);
+        let ret = logic.replace_parameters("echo ?{} ?{@int}".to_string(), vec!["a".to_string()]);
         assert!(ret.is_err());
 
         let ret = logic.replace_parameters(
-            "echo @{} @{int}".to_string(),
+            "echo ?{} ?{@int}".to_string(),
             vec!["a".to_string(), "b".to_string()],
         );
         assert!(ret.is_ok());
@@ -642,7 +642,7 @@ mod tests {
         let path = tmp_dir.path().join("test.sqlite");
         let dal = SqliteDal::new_with_custom_path(path.to_string_lossy().into_owned()).unwrap();
         let logic = Logic::new(dal).unwrap();
-        let command = "ssh @{} -p @{22} -l @{root}".to_string();
+        let command = "ssh ?{} -p ?{22} -l ?{root}".to_string();
 
         // Empty and missing values use the default
         let values = vec!["host".to_string(), "".to_string()];
@@ -658,20 +658,20 @@ mod tests {
         // Blank parameters still need a value
         assert!(logic.generate_parameters(command.clone(), vec![]).is_err());
 
-        let (other_strs, params) = logic.index_parameters_for_display("a @{} @{int} @{b}");
-        assert_eq!(other_strs, vec!["a ", " @{int} ", ""]);
-        assert_eq!(params, vec!["@{1}", "@{2: b}"]);
+        let (other_strs, params) = logic.index_parameters_for_display("a ?{} ?{@int} ?{b}");
+        assert_eq!(other_strs, vec!["a ", " ?{@int} ", ""]);
+        assert_eq!(params, vec!["?{1}", "?{2: b}"]);
 
         // Escaped parameters are left as is, without the backticks
-        let command = "git diff `HEAD@{1}` @{main}".to_string();
+        let command = "git diff `HEAD?{1}` ?{main}".to_string();
         let (generated, params) = logic.generate_parameters(command.clone(), vec![]).unwrap();
-        assert_eq!(generated, "git diff HEAD@{1} main");
+        assert_eq!(generated, "git diff HEAD?{1} main");
         assert_eq!(params, vec!["main"]);
         let replaced = logic.replace_parameters(command.clone(), vec!["dev".to_string()]);
-        assert_eq!(replaced.unwrap().command, "git diff HEAD@{1} dev");
+        assert_eq!(replaced.unwrap().command, "git diff HEAD?{1} dev");
         let (other_strs, params) = logic.index_parameters_for_display(&command);
-        assert_eq!(other_strs, vec!["git diff `HEAD@{1}` ", ""]);
-        assert_eq!(params, vec!["@{1: main}"]);
+        assert_eq!(other_strs, vec!["git diff `HEAD?{1}` ", ""]);
+        assert_eq!(params, vec!["?{1: main}"]);
     }
 
     #[test]
@@ -686,7 +686,7 @@ mod tests {
         };
 
         // A single value is used everywhere, including before the definition
-        let command = "@{app}:@{tag=latest} @{} @{app=} @{tag=latest} @{tag}";
+        let command = "?{app}:?{tag=latest} ?{} ?{app=} ?{tag=latest} ?{tag}";
         let (generated, params) = generate(command, &["web", "", "x"]).unwrap();
         assert_eq!(generated, "web:latest x web latest latest");
         assert_eq!(params, vec!["web", "latest", "x"]);
@@ -695,22 +695,24 @@ mod tests {
         assert_eq!(replaced.unwrap().command, "a:b c a b b");
 
         // Random values are also reused
-        let (generated, params) = generate("@{id=uuid} @{id} @{uuid}", &[]).unwrap();
+        let (generated, params) = generate("?{id=@uuid} ?{id} ?{@uuid}", &[]).unwrap();
         assert_eq!(params.len(), 2);
         assert_eq!(generated, format!("{0} {0} {1}", params[0], params[1]));
         assert_ne!(params[0], params[1]);
 
         // Without a definition, it is a default value
-        assert_eq!(generate("@{app}", &[]).unwrap().0, "app");
+        assert_eq!(generate("?{app}", &[]).unwrap().0, "app");
         assert_eq!(
-            generate("`@{app=web}` @{app}", &[]).unwrap().0,
-            "@{app=web} app"
+            generate("`?{app=web}` ?{app}", &[]).unwrap().0,
+            "?{app=web} app"
         );
 
+        // Types cannot be confused with names
+        assert_eq!(generate("?{int=5} ?{int}", &[]).unwrap().0, "5 5");
+
         for (invalid, error) in [
-            ("@{a=1} @{a=2}", "`a` is defined more than once"),
-            ("@{int=5}", "`int` is a parameter type"),
-            ("@{a=int[5,1]}", "The minimum (5) is larger"),
+            ("?{a=1} ?{a=2}", "`a` is defined more than once"),
+            ("?{a=@int[5,1]}", "The minimum (5) is larger"),
         ] {
             let message = generate(invalid, &[]).unwrap_err().to_string();
             assert!(message.starts_with(error), "{invalid}: {message}");
@@ -718,9 +720,9 @@ mod tests {
 
         // Only parameters without a name are numbered
         let (other_strs, params) =
-            logic.index_parameters_for_display("@{a=1} @{} @{a} @{id=uuid} @{b}");
-        assert_eq!(params, vec!["@{a=1}", "@{1}", "@{a}", "@{2: b}"]);
-        assert_eq!(other_strs, vec!["", " ", " ", " @{id=uuid} ", ""]);
+            logic.index_parameters_for_display("?{a=1} ?{} ?{a} ?{id=@uuid} ?{b}");
+        assert_eq!(params, vec!["?{a=1}", "?{1}", "?{a}", "?{2: b}"]);
+        assert_eq!(other_strs, vec!["", " ", " ", " ?{id=@uuid} ", ""]);
     }
 
     #[test]
@@ -797,7 +799,7 @@ mod tests {
     fn test_positions_of_filled_values() {
         let logic = Logic::try_default().unwrap();
         let values = vec!["é🚀".to_string(), "".to_string()];
-        let filled = logic.replace_parameters("🚀 @{a=1} @{} @{a}!".to_string(), values);
+        let filled = logic.replace_parameters("🚀 ?{a=1} ?{} ?{a}!".to_string(), values);
         let filled = filled.unwrap();
         assert_eq!(filled.command, "🚀 é🚀  é🚀!");
 

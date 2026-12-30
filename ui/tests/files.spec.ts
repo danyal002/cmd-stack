@@ -60,7 +60,7 @@ for (const [name, content, reason] of [
 
 test('saves a script with its parameters filled in', async ({ app, page }) => {
   await app.open({
-    commands: [{ name: 'Deploy', command: 'echo a\necho @{app=web}' }],
+    commands: [{ name: 'Deploy', command: 'echo a\necho ?{app=web}' }],
   });
   await app.select('Deploy');
   await page.getByLabel('app').fill('api');

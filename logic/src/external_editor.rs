@@ -212,9 +212,9 @@ mod tests {
             sleep(SETTLE_TIME + Duration::from_millis(50));
             session.read().unwrap()
         };
-        let session = EditSession::new("echo @{x=1}\npwd", Some("My script")).unwrap();
+        let session = EditSession::new("echo ?{x=1}\npwd", Some("My script")).unwrap();
         assert!(session.path.ends_with("my-script.sh"));
-        assert_eq!(read(&session).as_deref(), Some("echo @{x=1}\npwd"));
+        assert_eq!(read(&session).as_deref(), Some("echo ?{x=1}\npwd"));
 
         // The file may be incomplete just after it changes
         fs::write(&session.path, "").unwrap();
