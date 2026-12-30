@@ -172,6 +172,10 @@ impl Cli {
                     }
                 };
                 let prompt_text = format_output(&format!("<bold>Fill in {label}:</bold>"));
+                if let SerializableParameter::Choice(p) = &param.kind {
+                    let selected = Select::new(&prompt_text, p.options.clone()).raw_prompt()?;
+                    return Ok(selected.value);
+                }
                 let prompt = Text::new(&prompt_text);
                 match &param.kind {
                     // The default is used if the user presses enter without typing

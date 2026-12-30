@@ -1,7 +1,7 @@
 /**
  * Replaces the Rust backend in the browser. It only behaves like the real one as far as the tests
- * need it to, ex. it only knows the `?{}`, `?{name}` and `?{name=default}` parameters. Everything
- * else about parameters is covered by the tests in Rust.
+ * need it to, ex. it only knows the `?{}`, `?{name}`, `?{name=default}` and
+ * `?{name=@choice[a,b]}` parameters. Everything else about parameters is covered by the tests in Rust.
  */
 
 export interface FakeCommand {
@@ -91,6 +91,9 @@ export function installBackend({ commands, config }: BackendOptions) {
       const [, name, value] = content.match(/^(\w+)=(.*)$/) ?? [];
       if (content === '') {
         parameters.set(`#${blankCount++}`, { name: null, type: 'Blank' });
+      } else if (name && value.startsWith('@choice[')) {
+        const options = value.slice(8, -1).split(',');
+        parameters.set(name, { name, type: 'Choice', data: { options } });
       } else if (name) {
         parameters.set(name, { name, type: 'Default', data: { value } });
       } else if (!parameters.has(content)) {

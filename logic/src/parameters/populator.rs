@@ -56,6 +56,11 @@ impl Logic {
                     blank_parameters_used_index += 1;
                     param.resolve(user_val)
                 }
+                SerializableParameter::Choice(param) => {
+                    let user_val = blank_parameter_values.get(blank_parameters_used_index);
+                    blank_parameters_used_index += 1;
+                    param.resolve(user_val)
+                }
                 kind => kind.generate_random_value(rng.as_mut()),
             };
             generated_parameters.push(generated_value);

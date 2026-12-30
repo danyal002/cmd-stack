@@ -73,6 +73,8 @@ function unnamedExample(parameter: Parameter): string {
       return '?{}';
     case ParameterType.Default:
       return `?{${parameter.data.value}}`;
+    case ParameterType.Choice:
+      return '?{@choice}';
     case ParameterType.Boolean:
       return '?{@bool}';
     default:
@@ -86,6 +88,8 @@ function describe(parameter: Parameter): string {
       return 'You fill this in each time';
     case ParameterType.Default:
       return `“${parameter.data.value}” unless you change it`;
+    case ParameterType.Choice:
+      return `You choose ${parameter.data.options.map((o) => o || 'nothing').join(' or ')}`;
     case ParameterType.String:
       return `Random text (${parameter.data.min} to ${parameter.data.max} characters)`;
     case ParameterType.Int:

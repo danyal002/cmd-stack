@@ -28,6 +28,7 @@ One of the standout features of CmdStack is its ability to dynamically customize
     -   **UUID:** `?{@uuid}`
 -   **Blank Parameter:** `?{}` (For interactive input)
 -   **Default Parameter:** `?{hello}` (For interactive input, using `hello` if nothing is entered)
+-   **Choice Parameter:** `?{@choice[dev,staging,prod]}` (For choosing one of the options)
 -   **Named Parameter:** `?{name=hello}` (Can be used again with `?{name}`)
 
 For non-blank parameters, CmdStack will dynamically substitute placeholders with random strings, integers, booleans, etc. in the selected command.
@@ -37,6 +38,8 @@ For blank parameters, you will be asked for input when selecting a command. The 
 For default parameters, you will also be asked for input, but you can leave it empty to use the default value. A default value cannot contain `}`.
 
 An `@` means that CmdStack provides the value. Without it, the text is your own, so `?{int}` is a default parameter with the value `int`.
+
+For choice parameters, you will be asked to select one of the options, which cannot contain `,` or `}`. An option can be empty, so `?{@choice[,--verbose]}` can be used to add a flag.
 
 To use the same value more than once, give the parameter a name. You are only asked for it once:
 

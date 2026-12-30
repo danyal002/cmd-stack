@@ -3,9 +3,9 @@ use std::str::FromStr;
 
 use super::ParameterError;
 
-/// The types of parameters which generate a value. The `@` separates these from default values and
+/// The types of parameters. The `@` separates these from default values and
 /// names, so types can be added without changing what existing commands do
-pub(super) const TYPE_NAMES: [&str; 4] = ["@string", "@int", "@bool", "@uuid"];
+pub(super) const TYPE_NAMES: [&str; 5] = ["@string", "@int", "@bool", "@uuid", "@choice"];
 
 /// A parameter filled in by the user which falls back to a default value. ex. `?{hello}`
 #[derive(Serialize, Deserialize, Debug, PartialEq)]

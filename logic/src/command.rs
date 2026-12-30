@@ -234,6 +234,10 @@ impl Logic {
                     param_num += 1;
                     format!("?{{{param_num}: {}}}", p.value)
                 }
+                (None, Ok(SerializableParameter::Choice(p))) => {
+                    param_num += 1;
+                    format!("?{{{param_num}: {}}}", p.options.join(" | "))
+                }
                 // Everything else is displayed as is
                 _ => {
                     text.push_str(param);
@@ -706,6 +710,10 @@ mod tests {
             generate("`?{app=web}` ?{app}", &[]).unwrap().0,
             "?{app=web} app"
         );
+
+        let choice = "?{env=@choice[dev,prod]} ?{} ?{env}";
+        assert_eq!(generate(choice, &["prod", "x"]).unwrap().0, "prod x prod");
+        assert_eq!(generate(choice, &["other", "x"]).unwrap().0, "dev x dev");
 
         // Types cannot be confused with names
         assert_eq!(generate("?{int=5} ?{int}", &[]).unwrap().0, "5 5");

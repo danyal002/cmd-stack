@@ -23,6 +23,26 @@ test('fills in the parameters', async ({ app, page }) => {
   expect(await app.get('copied')).toBe('rm new && echo new');
 });
 
+test('lets the user choose an option', async ({ app, page }) => {
+  await app.open({
+    commands: [{ name: 'Up', command: 'up ?{flag=@choice[-a,,-b]} ?{flag}' }],
+  });
+  await app.select('Up');
+  await expect(app.text).toHaveText('up -a -a');
+
+  const choose = async (option: string) => {
+    await app.button(/^flag/).click();
+    await page.getByRole('menuitem', { name: option, exact: true }).click();
+  };
+  await choose('-b');
+  await expect(app.text).toHaveText('up -b -b');
+  await choose('(nothing)');
+  await expect(app.button(/^flag/)).toContainText('(nothing)');
+  await app.button(RUN).click();
+  const [call] = await app.calls('execute_in_terminal');
+  expect(call.command).toBe('up  ');
+});
+
 test('never runs or copies the previous value', async ({ app, page }) => {
   await app.open({ commands: COMMANDS });
   await app.select('Remove');

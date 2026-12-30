@@ -3,6 +3,10 @@ import { cn } from '@/lib/utils';
 import { parameterColour } from '../editor/script-viewer';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
+import { Select } from '../ui/select';
+
+/** Shown for options that add nothing to the command */
+const NO_VALUE = '(nothing)';
 
 interface ParamViewerProps {
   parameters: Parameter[];
@@ -42,6 +46,11 @@ export function ParamViewer({
                   ? parameter.data.value
                   : undefined
               }
+              options={
+                parameter.type === ParameterType.Choice
+                  ? parameter.data.options
+                  : undefined
+              }
             />
           );
         } else {
@@ -64,10 +73,7 @@ function unnamedLabel(parameters: Parameter[], index: number): string {
   const number = parameters
     .slice(0, index + 1)
     .filter((p) => isUserProvided(p) && !p.name).length;
-  const type =
-    parameters[index].type === ParameterType.Default ? 'Default' : 'Blank';
-
-  return `${type} ?{${number}}`;
+  return `${parameters[index].type} ?{${number}}`;
 }
 
 interface ParamProps {
@@ -113,6 +119,8 @@ interface BlankParamProps {
   colour?: string;
   value: string;
   defaultValue?: string;
+  /** Only provided if the user has to choose one of them */
+  options?: string[];
   onChange: (value: string) => void;
 }
 
@@ -124,24 +132,42 @@ function BlankParam({
   colour,
   value,
   defaultValue,
+  options,
   onChange,
 }: BlankParamProps) {
   return (
     <>
-      <Label htmlFor={id} className="font-normal">
+      <Label id={`${id}-label`} htmlFor={id} className="font-normal">
         <ParamName name={label} colour={colour} />
       </Label>
-      <Input
-        id={id}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        autoCapitalize="off"
-        autoCorrect="off"
-        placeholder={defaultValue ?? 'Fill in'}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="font-robotomono placeholder:font-sans"
-      />
+      {options ? (
+        <Select
+          id={id}
+          labelId={`${id}-label`}
+          options={options.map((option) => ({
+            value: option,
+            label: option || NO_VALUE,
+          }))}
+          value={value}
+          valueLabel={value || NO_VALUE}
+          onChange={onChange}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          className="h-9 justify-between font-robotomono"
+        />
+      ) : (
+        <Input
+          id={id}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          autoCapitalize="off"
+          autoCorrect="off"
+          placeholder={defaultValue ?? 'Fill in'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="font-robotomono placeholder:font-sans"
+        />
+      )}
     </>
   );
 }
