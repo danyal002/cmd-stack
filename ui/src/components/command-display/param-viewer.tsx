@@ -1,4 +1,9 @@
-import { isUserProvided, Parameter, ParameterType } from '@/types/parameter';
+import {
+  describeGenerated,
+  isUserProvided,
+  Parameter,
+  ParameterType,
+} from '@/types/parameter';
 import { cn } from '@/lib/utils';
 import { parameterColour } from '../editor/script-viewer';
 import { Label } from '../ui/label';
@@ -91,10 +96,7 @@ function Param({ parameter, colour, generatedValue }: ParamProps) {
             <ParamName name={parameter.name} colour={colour} />{' '}
           </>
         )}
-        {parameter.type == ParameterType.Uuid ? 'UUID' : parameter.type}{' '}
-        {(parameter.type == ParameterType.String ||
-          parameter.type == ParameterType.Int) &&
-          `(Min: ${parameter.data.min.toString()}, Max: ${parameter.data.max.toString()})`}
+        {describeGenerated(parameter)}
       </Label>
       <div className="min-h-9 content-center px-3 font-robotomono font-semibold break-all">
         {generatedValue}

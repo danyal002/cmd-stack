@@ -1,5 +1,11 @@
 import { cn } from '@/lib/utils';
-import { Parameter, ParameterType } from '@/types/parameter';
+import {
+  describeGenerated,
+  isTime,
+  isUserProvided,
+  Parameter,
+  ParameterType,
+} from '@/types/parameter';
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
 import { parameterColour } from './editor/script-viewer';
@@ -12,18 +18,30 @@ const HINTS = [
   },
   {
     example: '?{@int[1,100]}',
-    description: 'Random number. There is also @string, @bool, and @uuid',
+    description: 'Random number. Type ?{@ to see dates, choices, and more',
   },
 ];
 
 /** Lists the parameters of a command while it is written */
 export function ParameterSummary({ command }: { command: string }) {
   const [parameters, setParameters] = useState<Parameter[]>([]);
+  /** Examples for the parameters which are the current time */
+  const [values, setValues] = useState<string[]>([]);
 
   useEffect(() => {
     let isCurrent = true;
     invoke<Parameter[]>('parse_parameters', { command })
-      .then((parameters) => isCurrent && setParameters(parameters))
+      .then(async (parameters) => {
+        const [, values] = parameters.some(isTime)
+          ? await invoke<[string, string[]]>('generate_parameters', {
+              command,
+              blankParamValues: parameters.filter(isUserProvided).map(() => ''),
+            })
+          : ['', []];
+        if (!isCurrent) return;
+        setParameters(parameters);
+        setValues(values);
+      })
       // The editor already shows what is wrong, so keep showing the last valid ones
       .catch(() => {});
     return () => {
@@ -59,7 +77,10 @@ export function ParameterSummary({ command }: { command: string }) {
               {unnamedExample(parameter)}
             </code>
           )}
-          <span className="truncate">{describe(parameter)}</span>
+          <span className="truncate">
+            {describe(parameter)}
+            {isTime(parameter) && values[index] && `: ${values[index]}`}
+          </span>
         </li>
       ))}
     </ul>
@@ -90,13 +111,7 @@ function describe(parameter: Parameter): string {
       return `“${parameter.data.value}” unless you change it`;
     case ParameterType.Choice:
       return `You choose ${parameter.data.options.map((o) => o || 'nothing').join(' or ')}`;
-    case ParameterType.String:
-      return `Random text (${parameter.data.min} to ${parameter.data.max} characters)`;
-    case ParameterType.Int:
-      return `Random number (${parameter.data.min} to ${parameter.data.max})`;
-    case ParameterType.Boolean:
-      return 'Randomly true or false';
-    case ParameterType.Uuid:
-      return 'Random UUID';
+    default:
+      return describeGenerated(parameter);
   }
 }

@@ -1,3 +1,4 @@
+use chrono::Local;
 use rand::{RngExt, rngs::ThreadRng};
 
 use super::{
@@ -29,6 +30,8 @@ impl Logic {
             Box::new(ThreadRng::default())
         };
 
+        // Every parameter uses the same moment
+        let now = Local::now();
         let mut generated_parameters = Vec::new();
         let mut blank_parameters_used_index = 0;
 
@@ -61,6 +64,9 @@ impl Logic {
                     blank_parameters_used_index += 1;
                     param.resolve(user_val)
                 }
+                SerializableParameter::Date(param) => param.generate_value(now),
+                SerializableParameter::Timestamp(param) => param.generate_value(now),
+                SerializableParameter::Unix(param) => param.generate_value(now),
                 kind => kind.generate_random_value(rng.as_mut()),
             };
             generated_parameters.push(generated_value);

@@ -5,7 +5,16 @@ use super::ParameterError;
 
 /// The types of parameters. The `@` separates these from default values and
 /// names, so types can be added without changing what existing commands do
-pub(super) const TYPE_NAMES: [&str; 5] = ["@string", "@int", "@bool", "@uuid", "@choice"];
+pub(super) const TYPE_NAMES: [&str; 8] = [
+    "@string",
+    "@int",
+    "@bool",
+    "@uuid",
+    "@choice",
+    "@date",
+    "@timestamp",
+    "@unix",
+];
 
 /// A parameter filled in by the user which falls back to a default value. ex. `?{hello}`
 #[derive(Serialize, Deserialize, Debug, PartialEq)]

@@ -26,6 +26,7 @@ One of the standout features of CmdStack is its ability to dynamically customize
     -   **Integer:** `?{@int[min,max]}`
     -   **Boolean:** `?{@bool}`
     -   **UUID:** `?{@uuid}`
+    -   **Date and time:** `?{@date}`, `?{@date[HH:MM:SS]}`, `?{@timestamp}`, `?{@unix}`
 -   **Blank Parameter:** `?{}` (For interactive input)
 -   **Default Parameter:** `?{hello}` (For interactive input, using `hello` if nothing is entered)
 -   **Choice Parameter:** `?{@choice[dev,staging,prod]}` (For choosing one of the options)
@@ -58,6 +59,21 @@ ls `file?{a,b}` ?{path}
 This only applies to backticks around a single word containing `?{...}`. Other backticks, such as `` echo `cat ?{file}` ``, are left alone. To run a single word as a command substitution, use `$(?{command})`. When adding a command from your terminal, wrap it in single quotes so that your shell does not interpret any of these characters.
 
 For `?{@string[min,max]}` and `?{@int[min,max]}`, the `[min,max]` arguments are optional. If they are excluded, the default is `[5,10]`.
+
+#### Dates and times
+
+| Parameter | Example |
+| --- | --- |
+| `?{@date}` | `2026-12-29` |
+| `?{@date[YYYYMMDD-HHMMSS]}` | `20261229-150405` |
+| `?{@date[DD/MM/YY]}` | `29/12/26` |
+| `?{@timestamp}` | `2026-12-29T15:04:05-05:00` (ISO 8601, such as for `timestamptz` in Postgres) |
+| `?{@unix}` | `1798574645` |
+| `?{@unix[ms]}` | `1798574645000` |
+
+A format can contain `YYYY`, `YY`, `MM`, `DD`, `HH`, `mm`, `SS` and `SSS` (milliseconds). Any other text is used as it is. Next to `HH` or `SS`, `MM` is the minute instead of the month.
+
+These use your time zone. For UTC, use `?{@date[utc]}`, `?{@date[HH:MM, utc]}` or `?{@timestamp[utc]}`. If a command has more than one of these parameters, all of them use the same moment.
 
 #### Parameters from v1.1.0 and earlier
 

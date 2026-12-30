@@ -43,6 +43,34 @@ test('lets the user choose an option', async ({ app, page }) => {
   expect(call.command).toBe('up  ');
 });
 
+test('keeps the time up to date, unless the command is changed', async ({
+  app,
+  page,
+}) => {
+  await app.open({
+    commands: [{ name: 'Time', command: 'echo ?{@unix} ?{app=web}' }],
+  });
+  await app.select('Time');
+  await expect(app.text).toHaveText('echo 1 web');
+  await page.getByLabel('app').fill('api');
+  const setTime = (time: string) =>
+    page.evaluate((time) => {
+      window.backend.time = time;
+    }, time);
+
+  await setTime('2');
+  await expect(app.text).toHaveText('echo 2 api');
+  await app.button(RUN).click();
+  const [call] = await app.calls('execute_in_terminal');
+  expect(call.command).toBe('echo 2 api');
+
+  // Single commands can be changed before running them
+  await app.replaceText('echo mine');
+  await setTime('3');
+  await page.waitForTimeout(1500);
+  await expect(app.text).toHaveText('echo mine');
+});
+
 test('never runs or copies the previous value', async ({ app, page }) => {
   await app.open({ commands: COMMANDS });
   await app.select('Remove');

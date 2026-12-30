@@ -1,7 +1,7 @@
 /**
  * Replaces the Rust backend in the browser. It only behaves like the real one as far as the tests
  * need it to, ex. it only knows the `?{}`, `?{name}`, `?{name=default}` and
- * `?{name=@choice[a,b]}` parameters. Everything else about parameters is covered by the tests in Rust.
+ * `?{name=@choice[a,b]}` and `?{@unix}` parameters. Everything else about parameters is covered by the tests in Rust.
  */
 
 export interface FakeCommand {
@@ -31,6 +31,8 @@ export interface FakeBackend {
   /** The files that are open in the user's editor, by the ID of the command */
   editorFiles: Record<number, string>;
   copied: string | null;
+  /** The value of `?{@unix}` parameters */
+  time: string;
   /** Sends an event, as if it came from the backend */
   emit: (event: string) => void;
 }
@@ -67,6 +69,7 @@ export function installBackend({ commands, config }: BackendOptions) {
     paused: new Set(),
     editorFiles: {},
     copied: null,
+    time: '1',
     emit(event) {
       listeners.filter((l) => l.event === event).forEach((l) => l.callback());
     },
@@ -89,7 +92,10 @@ export function installBackend({ commands, config }: BackendOptions) {
     let blankCount = 0;
     for (const [, content] of text.matchAll(/\?\{([^}]*)\}/g)) {
       const [, name, value] = content.match(/^(\w+)=(.*)$/) ?? [];
-      if (content === '') {
+      if (content === '@unix') {
+        const data = { milliseconds: false };
+        parameters.set(content, { name: null, type: 'Unix', data });
+      } else if (content === '') {
         parameters.set(`#${blankCount++}`, { name: null, type: 'Blank' });
       } else if (name && value.startsWith('@choice[')) {
         const options = value.slice(8, -1).split(',');
@@ -137,7 +143,9 @@ export function installBackend({ commands, config }: BackendOptions) {
     analyze_parameters: () => [],
     generate_parameters: ({ command }) => [
       '',
-      [...parse(command)].map(() => ''),
+      [...parse(command).keys()].map((key) =>
+        key === '@unix' ? backend.time : '',
+      ),
     ],
     replace_parameters: ({ command, paramValues }) => {
       const names = [...parse(command).keys()];

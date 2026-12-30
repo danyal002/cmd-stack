@@ -7,13 +7,16 @@ pub mod analysis;
 pub mod blank;
 pub mod boolean;
 pub mod choice;
+pub mod date;
 pub mod default;
 pub mod int;
 pub(crate) mod named;
 pub mod parser;
 pub mod populator;
 pub mod string;
+pub mod timestamp;
 pub(crate) mod tokenizer;
+pub mod unix;
 pub mod uuid;
 
 pub trait FromStrWithConfig: Sized {
@@ -36,6 +39,8 @@ pub enum ParameterError {
     InvalidRegex(String, String),
     #[error("Add at least two options, such as `@choice[a,b]`")]
     MissingOptions,
+    #[error("`{0}` is not a date format, such as `YYYY-MM-DD` or `HH:MM:SS`")]
+    InvalidDateFormat(String),
     #[error("The minimum ({0}) is larger than the maximum ({1})")]
     InvalidMinMax(String, String),
     #[error("Failed to fill in blank parameters: {0} value(s) provided, needed {1} value(s)")]

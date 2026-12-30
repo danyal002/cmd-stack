@@ -6,6 +6,9 @@ export enum ParameterType {
   Blank = 'Blank',
   Default = 'Default',
   Choice = 'Choice',
+  Date = 'Date',
+  Timestamp = 'Timestamp',
+  Unix = 'Unix',
 }
 
 export type Parameter = {
@@ -18,6 +21,9 @@ export type Parameter = {
     }
   | { type: ParameterType.Default; data: { value: string } }
   | { type: ParameterType.Choice; data: { options: string[] } }
+  | { type: ParameterType.Date; data: { format: string; utc: boolean } }
+  | { type: ParameterType.Timestamp; data: { utc: boolean } }
+  | { type: ParameterType.Unix; data: { milliseconds: boolean } }
   | { type: ParameterType.Boolean | ParameterType.Uuid | ParameterType.Blank }
 );
 
@@ -28,6 +34,37 @@ export function isUserProvided(parameter: Parameter): boolean {
     parameter.type === ParameterType.Default ||
     parameter.type === ParameterType.Choice
   );
+}
+
+/** Whether the value of this parameter is the current time */
+export function isTime(parameter: Parameter): boolean {
+  return (
+    parameter.type === ParameterType.Date ||
+    parameter.type === ParameterType.Timestamp ||
+    parameter.type === ParameterType.Unix
+  );
+}
+
+/** Describes a parameter whose value is generated. ex. "Random number, 1 to 10" */
+export function describeGenerated(parameter: Parameter): string {
+  switch (parameter.type) {
+    case ParameterType.Uuid:
+      return 'Random UUID';
+    case ParameterType.Boolean:
+      return 'Random true or false';
+    case ParameterType.Int:
+      return `Random number, ${parameter.data.min} to ${parameter.data.max}`;
+    case ParameterType.String:
+      return `Random text, ${parameter.data.min} to ${parameter.data.max} characters`;
+    case ParameterType.Date:
+      return `Current time as ${parameter.data.format}${parameter.data.utc ? ' in UTC' : ''}`;
+    case ParameterType.Timestamp:
+      return `Current time with its time zone${parameter.data.utc ? ' in UTC' : ''}`;
+    case ParameterType.Unix:
+      return `Current Unix time in ${parameter.data.milliseconds ? 'milliseconds' : 'seconds'}`;
+    default:
+      return '';
+  }
 }
 
 /** A place in a command where a parameter is used */
