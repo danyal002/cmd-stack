@@ -1,10 +1,11 @@
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
 
 use super::{
-    FromStrWithConfig, GenerateRandomValues, ParameterError, populator::RandomNumberGenerator,
+    FromStrWithConfig, GenerateRandomValues, ParameterError,
+    arguments::{arguments, parse_range},
+    populator::RandomNumberGenerator,
 };
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -21,44 +22,20 @@ impl Default for StringParameter {
 
 impl FromStrWithConfig for StringParameter {
     fn from_str(s: &str, config: &Config) -> Result<Self, ParameterError> {
-        let string_param_regex = r"\?\{@string(?:\[(?P<min>(\d+)),\s*(?P<max>(\d+))\])?\}";
-        let re = Regex::new(string_param_regex).map_err(|e| {
-            ParameterError::InvalidRegex(string_param_regex.to_string(), e.to_string())
-        })?;
-
-        if let Some(caps) = re.captures(s) {
-            let min: u32 = if let Some(min) = caps.name("min") {
-                min.as_str().parse::<u32>().map_err(|_| {
-                    ParameterError::TypeParsing(
-                        std::any::type_name::<u32>().to_string(),
-                        min.as_str().to_owned(),
-                    )
-                })?
-            } else {
-                config.param_string_length_min
-            };
-
-            let max: u32 = if let Some(max) = caps.name("max") {
-                max.as_str().parse::<u32>().map_err(|_| {
-                    ParameterError::TypeParsing(
-                        std::any::type_name::<u32>().to_string(),
-                        max.as_str().to_owned(),
-                    )
-                })?
-            } else {
-                config.param_string_length_max
-            };
-
-            if min > max {
-                return Err(ParameterError::InvalidMinMax(
-                    min.to_string(),
-                    max.to_string(),
-                ));
-            }
-
-            return Ok(Self { min, max });
+        let (min, max) = match arguments(s, "@string")? {
+            Some(range) => parse_range(range)?,
+            None => (
+                config.param_string_length_min,
+                config.param_string_length_max,
+            ),
+        };
+        if min > max {
+            return Err(ParameterError::InvalidMinMax(
+                min.to_string(),
+                max.to_string(),
+            ));
         }
-        Err(ParameterError::InvalidParameter)
+        Ok(Self { min, max })
     }
 }
 
@@ -98,7 +75,7 @@ mod tests {
 
     #[test]
     fn test_from_str_params() {
-        let ret = StringParameter::from_str("?{@string[99, 100]}", &Config::default());
+        let ret = StringParameter::from_str("?{ @string[ 99, 100 ] }", &Config::default());
         assert!(ret.is_ok());
         let param = ret.unwrap();
         assert_eq!(param.min, 99);

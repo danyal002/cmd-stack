@@ -10,12 +10,18 @@ import {
 
 interface DiscardDialogProps {
   open: boolean;
+  title?: string;
+  description?: string;
+  discardLabel?: string;
   onCancel: () => void;
   onDiscard: () => void;
 }
 
 export function DiscardDialog({
   open,
+  title = 'Discard your changes?',
+  description = 'You have changes which have not been saved.',
+  discardLabel = 'Discard',
   onCancel,
   onDiscard,
 }: DiscardDialogProps) {
@@ -23,17 +29,15 @@ export function DiscardDialog({
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onCancel()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Discard your changes?</DialogTitle>
-          <DialogDescription>
-            You have changes which have not been saved.
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onCancel}>
             Keep editing
           </Button>
           <Button type="button" variant="destructive" onClick={onDiscard}>
-            Discard
+            {discardLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

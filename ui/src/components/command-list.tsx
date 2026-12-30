@@ -1,4 +1,5 @@
 import { clearError, showError } from '@/lib/notifications';
+import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { cn, summarizeCommand } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { invoke } from '@tauri-apps/api/core';
@@ -18,6 +19,7 @@ export function CommandList({ items, onClearFilters }: CommandListProps) {
   const [command] = useCommand();
   const selectCommand = useSelectCommand();
   const [, refreshCommands] = useCommands();
+  const unsavedChanges = useUnsavedChanges();
 
   function toggleFavourite(command: Command) {
     invoke('update_command', {
@@ -66,6 +68,14 @@ export function CommandList({ items, onClearFilters }: CommandListProps) {
                   <div className="truncate font-semibold">
                     {item.name || summarizeCommand(item.command)}
                   </div>
+                  {unsavedChanges.has(item.id) && (
+                    <span
+                      role="img"
+                      aria-label="Has unsaved changes"
+                      title="Has unsaved changes"
+                      className="size-2 shrink-0 rounded-full bg-brand"
+                    />
+                  )}
                 </div>
               </div>
               {item.name && (

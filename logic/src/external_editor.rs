@@ -113,6 +113,8 @@ fn git_editor(config: &str) -> Option<String> {
 /// A script which is being edited in another app. The file is deleted when this is dropped
 pub struct EditSession {
     path: PathBuf,
+    /// The text that the frontend knows about
+    last_text: String,
     _dir: TempDir,
 }
 
@@ -124,6 +126,7 @@ impl EditSession {
 
         let session = EditSession {
             path: dir.path().join(export_file_name(script, name)),
+            last_text: normalize(script),
             _dir: dir,
         };
         fs::write(&session.path, format!("{script}\n"))?;
@@ -131,7 +134,8 @@ impl EditSession {
     }
 
     /// Replaces the text, unless it is already the same
-    pub fn update(&self, script: &str) -> io::Result<()> {
+    pub fn update(&mut self, script: &str) -> io::Result<()> {
+        self.last_text = normalize(script);
         if fs::read_to_string(&self.path).is_ok_and(|text| normalize(&text) == normalize(script)) {
             return Ok(());
         }
@@ -139,7 +143,7 @@ impl EditSession {
     }
 
     /// Returns None if the file is being written to
-    pub fn read(&self) -> io::Result<Option<String>> {
+    pub fn read(&mut self) -> io::Result<Option<String>> {
         let modified = match fs::metadata(&self.path) {
             Ok(metadata) => metadata.modified()?,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -148,20 +152,31 @@ impl EditSession {
         if modified.elapsed().is_ok_and(|age| age < SETTLE_TIME) {
             return Ok(None);
         }
-        Ok(Some(normalize(&fs::read_to_string(&self.path)?)))
+        self.last_text = normalize(&fs::read_to_string(&self.path)?);
+        Ok(Some(self.last_text.clone()))
     }
 
-    pub fn open(&self, editor: &Path) -> io::Result<()> {
-        let output = Command::new("open")
-            .arg("-a")
-            .args([editor, &self.path])
-            .output()?;
-        if !output.status.success() {
-            let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
-            return Err(io::Error::other(error));
-        }
-        Ok(())
+    /// Returns the text of the file if it was changed since it was read
+    pub fn unread_text(&self) -> Option<String> {
+        let text = normalize(&fs::read_to_string(&self.path).ok()?);
+        (text != self.last_text).then_some(text)
     }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+pub fn open_file(editor: &Path, path: &Path) -> io::Result<()> {
+    let output = Command::new("open")
+        .arg("-a")
+        .args([editor, path])
+        .output()?;
+    if !output.status.success() {
+        let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(io::Error::other(error));
+    }
+    Ok(())
 }
 
 /// Most editors add a line break to the end of the file
@@ -208,19 +223,19 @@ mod tests {
 
     #[test]
     fn test_edit_session() {
-        let read = |session: &EditSession| {
+        let read = |session: &mut EditSession| {
             sleep(SETTLE_TIME + Duration::from_millis(50));
             session.read().unwrap()
         };
-        let session = EditSession::new("echo ?{x=1}\npwd", Some("My script")).unwrap();
+        let mut session = EditSession::new("echo ?{x=1}\npwd", Some("My script")).unwrap();
         assert!(session.path.ends_with("my-script.sh"));
-        assert_eq!(read(&session).as_deref(), Some("echo ?{x=1}\npwd"));
+        assert_eq!(read(&mut session).as_deref(), Some("echo ?{x=1}\npwd"));
 
         // The file may be incomplete just after it changes
         fs::write(&session.path, "").unwrap();
         assert_eq!(session.read().unwrap(), None);
         fs::write(&session.path, "ls\r\npwd\r\n\r\n").unwrap();
-        assert_eq!(read(&session).as_deref(), Some("ls\npwd"));
+        assert_eq!(read(&mut session).as_deref(), Some("ls\npwd"));
 
         // Some editors replace the file
         let new_path = session.path.with_extension("tmp");
@@ -228,10 +243,15 @@ mod tests {
         fs::remove_file(&session.path).unwrap();
         assert_eq!(session.read().unwrap(), None);
         fs::rename(&new_path, &session.path).unwrap();
-        assert_eq!(read(&session).as_deref(), Some("new"));
+        assert_eq!(read(&mut session).as_deref(), Some("new"));
+
+        assert_eq!(session.unread_text(), None);
+        fs::write(&session.path, "unread\n").unwrap();
+        assert_eq!(session.unread_text().as_deref(), Some("unread"));
 
         session.update("updated").unwrap();
-        assert_eq!(read(&session).as_deref(), Some("updated"));
+        assert_eq!(session.unread_text(), None);
+        assert_eq!(read(&mut session).as_deref(), Some("updated"));
 
         let dir = session.path.parent().unwrap().to_path_buf();
         drop(session);

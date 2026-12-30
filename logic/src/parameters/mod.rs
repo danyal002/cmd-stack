@@ -4,6 +4,7 @@ use thiserror::Error;
 use crate::config::Config;
 
 pub mod analysis;
+mod arguments;
 pub mod blank;
 pub mod boolean;
 pub mod choice;

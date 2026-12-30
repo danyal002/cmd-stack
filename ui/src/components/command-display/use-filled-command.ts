@@ -152,41 +152,50 @@ export function useFilledCommand(text: string, isPaused: boolean) {
   latest.current = { parsed, userValues, randomValues, isPaused };
   const hasTime = parsed?.parameters.some(isTime) ?? false;
 
+  /**
+   * Updates generated values using a function of the backend. Returns the new command, or null if
+   * nothing changed
+   */
+  async function updateValues(
+    name: 'update_times' | 'replace_used_ports',
+  ): Promise<string | null> {
+    const before = latest.current;
+    const { parsed, userValues, randomValues } = before;
+    if (!parsed || before.isPaused) return null;
+
+    const values = combineValues(parsed, userValues, randomValues);
+    const newValues = await invoke<string[]>(name, {
+      command: parsed.text,
+      paramValues: values,
+    });
+    if (isSame(values, newValues)) return null;
+
+    const filled = await fill(parsed, newValues);
+    const now = latest.current;
+    if (
+      now.isPaused ||
+      now.parsed !== parsed ||
+      now.userValues !== userValues ||
+      now.randomValues !== randomValues
+    ) {
+      return null;
+    }
+    // Both change together, so that the command can be used at any moment
+    const newRandomValues = { ...randomValues };
+    randomKeys(parsed.parameters).forEach((key, i) => {
+      if (!isUserProvided(parsed.parameters[i])) {
+        newRandomValues[key] = newValues[i];
+      }
+    });
+    setRandomValues(newRandomValues);
+    setResult({ filled, parsed, values: newValues });
+    return filled.command;
+  }
+
   useEffect(() => {
     if (!hasTime) return;
-
-    async function updateTime() {
-      const before = latest.current;
-      const { parsed, userValues, randomValues } = before;
-      if (!parsed || before.isPaused) return;
-
-      const generated = await generateValues(parsed);
-      const newValues = { ...randomValues };
-      randomKeys(parsed.parameters).forEach((key, i) => {
-        if (isTime(parsed.parameters[i])) newValues[key] = generated[key];
-      });
-      const values = combineValues(parsed, userValues, newValues);
-      if (isSame(values, combineValues(parsed, userValues, randomValues))) {
-        return;
-      }
-
-      // Both change together, so that the command can be used at any moment
-      const filled = await fill(parsed, values);
-      const now = latest.current;
-      if (
-        now.isPaused ||
-        now.parsed !== parsed ||
-        now.userValues !== userValues ||
-        now.randomValues !== randomValues
-      ) {
-        return;
-      }
-      setRandomValues(newValues);
-      setResult({ filled, parsed, values });
-    }
-
     const onUpdate = () => {
-      updateTime().catch((error) => console.error(error));
+      updateValues('update_times').catch((error) => console.error(error));
     };
     const interval = setInterval(onUpdate, 1000);
     // Timers are slowed down while the window is in the background
@@ -210,6 +219,13 @@ export function useFilledCommand(text: string, isPaused: boolean) {
     setValue(parameter: number, value: string) {
       const key = parameterKeys(parsed?.parameters ?? [])[parameter];
       setUserValues({ ...userValues, [key]: value });
+    },
+    /** Returns the command with other ports, or null if all of them are still free */
+    async replaceUsedPorts(): Promise<string | null> {
+      const hasPort = parsed?.parameters.some(
+        (p) => p.type === ParameterType.Port,
+      );
+      return hasPort ? updateValues('replace_used_ports') : null;
     },
     regenerate() {
       if (!parsed) return;

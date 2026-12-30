@@ -245,14 +245,11 @@ impl Logic {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        Logic,
-        parameters::parser::{ParsedCommand, SerializableParameter},
-    };
+    use crate::parameters::parser::{ParsedCommand, SerializableParameter};
 
     #[test]
     fn test_parse_parameters_no_parameter() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let ret = logic.parse_parameters("cmd @ @email @wadsf @test {} @");
         assert!(ret.is_ok());
@@ -265,7 +262,7 @@ mod tests {
 
     #[test]
     fn test_parse_parameters() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let ret = logic.parse_parameters("cmd ?{@bool} ?{@int} ?{@string} ?{}");
         assert!(ret.is_ok());
@@ -297,7 +294,7 @@ mod tests {
 
     #[test]
     fn test_parse_parameter_blank() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let ret = logic.parse_parameter("?{}".to_string());
         assert!(ret.is_ok());
@@ -306,7 +303,7 @@ mod tests {
 
     #[test]
     fn test_parse_parameter_int() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let ret = logic.parse_parameter("?{@int}".to_string());
         assert!(ret.is_ok());
@@ -315,7 +312,7 @@ mod tests {
 
     #[test]
     fn test_parse_parameter_string() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let ret = logic.parse_parameter("?{@string}".to_string());
         assert!(ret.is_ok());
@@ -324,7 +321,7 @@ mod tests {
 
     #[test]
     fn test_parse_parameter_boolean() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let ret = logic.parse_parameter("?{@bool}".to_string());
         assert!(ret.is_ok());

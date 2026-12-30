@@ -32,7 +32,7 @@ export async function readScriptFile(file: File): Promise<ScriptFile> {
 function isEditor(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
-    target.closest('.cm-content[contenteditable=true]') !== null
+    target.closest('.cm-content[data-accepts-files]') !== null
   );
 }
 

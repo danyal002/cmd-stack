@@ -2,7 +2,7 @@ use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
-use super::{ParameterError, date::arguments};
+use super::{ParameterError, arguments::arguments};
 
 /// The time since 1970 in seconds or milliseconds. ex. `?{@unix}` or `?{@unix[ms]}`
 #[derive(Serialize, Deserialize, Debug, PartialEq)]

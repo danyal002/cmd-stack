@@ -2,7 +2,7 @@ use chrono::{DateTime, Local, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
-use super::{ParameterError, date::arguments};
+use super::{ParameterError, arguments::arguments};
 
 /// The current time including its time zone, as used by ISO 8601 and the `timestamptz` type of
 /// Postgres. ex. `?{@timestamp}` or `?{@timestamp[utc]}`

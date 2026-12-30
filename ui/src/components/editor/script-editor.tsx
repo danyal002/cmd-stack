@@ -28,6 +28,7 @@ import {
 } from '@codemirror/view';
 import { useEffect, useImperativeHandle, useRef } from 'react';
 import { WrapButton } from './bar-button';
+import { difference } from './difference';
 import { FormatButton } from './format-button';
 import { parameters, selectionInTemplate } from './parameters';
 import { isPython, language, syntaxColours } from './syntax';
@@ -39,27 +40,6 @@ function ifScript(command: StateCommand): StateCommand {
 
 /** Marks changes which come from the `value` prop, rather than the user */
 const isExternal = Annotation.define<boolean>();
-
-/** Only replaces the part which is different, so that the cursor stays in place */
-function difference(before: string, after: string) {
-  let start = 0;
-  while (start < before.length && before[start] === after[start]) start++;
-
-  let end = 0;
-  const maxEnd = Math.min(before.length, after.length) - start;
-  while (
-    end < maxEnd &&
-    before[before.length - 1 - end] === after[after.length - 1 - end]
-  ) {
-    end++;
-  }
-
-  return {
-    from: start,
-    to: before.length - end,
-    insert: after.slice(start, after.length - end),
-  };
-}
 
 interface ScriptEditorProps {
   value: string;
@@ -120,6 +100,7 @@ export function ScriptEditor({
         EditorView.contentAttributes.of({
           // Otherwise, dialogs skip the editor when using shift+tab
           tabindex: '0',
+          'data-accepts-files': '',
           'aria-label': label,
         }),
         placeholderExtension(placeholder),
@@ -161,7 +142,7 @@ export function ScriptEditor({
     if (value === view.state.doc.toString()) return;
 
     view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: value },
+      changes: difference(view.state.doc.toString(), value),
       annotations: isExternal.of(true),
     });
   }, [value]);

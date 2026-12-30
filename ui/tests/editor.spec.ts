@@ -148,6 +148,28 @@ test.describe('in another editor', () => {
     await expect(app.button('Save')).toBeVisible();
   });
 
+  test('marks commands with changes which are not selected', async ({
+    app,
+  }) => {
+    await app.open({ commands: COMMANDS });
+    await app.select('Short');
+    await app.button('Open in Zed').click();
+    await expect(app.notifications).toBeVisible();
+    await app.select('Long');
+    const mark = app.card('Short').getByLabel('Has unsaved changes');
+    await expect(mark).toBeHidden();
+    await app.saveInEditor(ID, 'echo from zed');
+    await expect(mark).toBeVisible();
+    await expect
+      .poll(() => app.get('unsavedChanges'))
+      .toEqual({ [ID]: 'echo from zed' });
+
+    await app.select('Short');
+    await app.button('Save').click();
+    await expect(mark).toBeHidden();
+    await expect.poll(() => app.get('unsavedChanges')).toEqual({});
+  });
+
   test('changes made here can be restored', async ({ app }) => {
     await app.open({ commands: COMMANDS });
     await app.select('Short');

@@ -13,9 +13,9 @@ import {
   useDeleteCommand,
   usePendingSelection,
   useSelectNewCommand,
-  useSetHasUnsavedChanges,
   useSettings,
 } from '@/use-command';
+import { useSetDraft } from '@/lib/unsaved-changes';
 import { invoke } from '@tauri-apps/api/core';
 import { RefreshCwIcon } from 'lucide-react';
 import { startTransition, useEffect, useRef, useState } from 'react';
@@ -42,7 +42,7 @@ function SelectedCommand({ command }: { command: Command }) {
   const [settings] = useSettings();
   const [, selectCommand] = useCommand();
   const [pendingSelection, setPendingSelection] = usePendingSelection();
-  const setHasUnsavedChanges = useSetHasUnsavedChanges();
+  const reportDraft = useSetDraft();
   const selectNewCommand = useSelectNewCommand();
   const deleteCommand = useDeleteCommand();
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -86,6 +86,7 @@ function SelectedCommand({ command }: { command: Command }) {
     isFilledCurrent,
     setValue,
     regenerate,
+    replaceUsedPorts,
   } = useFilledCommand(draft, tweaked !== null);
   const [activeParameter, setActiveParameter] = useState<number | null>(null);
   useEffect(() => setTweaked(null), [filled]);
@@ -99,9 +100,9 @@ function SelectedCommand({ command }: { command: Command }) {
   }, [command]);
 
   useEffect(() => {
-    setHasUnsavedChanges(hasUnsavedChanges);
-    return () => setHasUnsavedChanges(false);
-  }, [hasUnsavedChanges]);
+    reportDraft(hasUnsavedChanges ? { id: command.id, text: draft } : null);
+  }, [hasUnsavedChanges, draft]);
+  useEffect(() => () => reportDraft(null), []);
 
   /**
    * Only changes the provided properties, and keeps the draft of the command separate.
@@ -187,6 +188,19 @@ function SelectedCommand({ command }: { command: Command }) {
     e.stopPropagation();
     // Cmd+S is often used while still editing
     onSaveDraft({ keepEditing: e.key === 's' });
+  }
+
+  /** Returns the command to run if it is not the one which is shown */
+  async function onBeforeRun(): Promise<string | null> {
+    // Another app may have started to use a port, such as this command when it was run before
+    const command = await replaceUsedPorts().catch((error) => {
+      console.error(error);
+      return null;
+    });
+    if (command !== null) {
+      showNotice('Used another port', 'The one shown before is not free.');
+    }
+    return command;
   }
 
   async function onSaveToFile() {
@@ -308,6 +322,7 @@ function SelectedCommand({ command }: { command: Command }) {
             filled={tweaked ?? filled ?? { command: draft, values: [] }}
             onChangeFilled={(text) => setTweaked({ command: text, values: [] })}
             isFilledCurrent={isFilledCurrent}
+            onBeforeRun={onBeforeRun}
             problem={problem}
             parameters={parameters}
             activeParameter={activeParameter}

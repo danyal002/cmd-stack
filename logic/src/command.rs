@@ -805,7 +805,7 @@ mod tests {
 
     #[test]
     fn test_positions_of_filled_values() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
         let values = vec!["é🚀".to_string(), "".to_string()];
         let filled = logic.replace_parameters("🚀 ?{a=1} ?{} ?{a}!".to_string(), values);
         let filled = filled.unwrap();

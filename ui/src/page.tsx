@@ -1,5 +1,6 @@
 import { MainCommandPage } from '@/components/command';
 import { Notifications } from './components/notifications';
+import { QuitDialog } from './components/quit-dialog';
 import { SetupDialog } from './components/setup-dialog';
 import { useCommands } from './use-command';
 
@@ -19,6 +20,7 @@ export default function CommandPage() {
           navCollapsedSize={50}
         />
         <SetupDialog />
+        <QuitDialog />
         <Notifications />
       </div>
     </>

@@ -34,6 +34,8 @@ interface CommandActionsProps {
    * which is too short to show, but using the previous values could be harmful.
    */
   isCurrent: boolean;
+  /** Returns the command to run instead, if it has to be different from `generatedCommand` */
+  onBeforeRun: () => Promise<string | null>;
   /** Whether the parameters cannot be replaced */
   isInvalid: boolean;
 }
@@ -42,6 +44,7 @@ export function CommandActions({
   command,
   generatedCommand,
   isCurrent,
+  onBeforeRun,
   isInvalid,
 }: CommandActionsProps) {
   const [settings] = useSettings();
@@ -80,18 +83,20 @@ export function CommandActions({
     onUseCommand();
   }
 
-  function onRun(shell: 'New' | 'Current') {
+  async function onRun(shell: 'New' | 'Current') {
     if (!isCurrent) return;
-    invoke('execute_in_terminal', {
-      command: generatedCommand,
-      name: command.name,
-      shell,
-    })
-      .then(() => {
-        clearError(RUN_ERROR);
-        onUseCommand();
-      })
-      .catch((error) => showError(RUN_ERROR, error));
+    try {
+      await invoke('execute_in_terminal', {
+        command: (await onBeforeRun()) ?? generatedCommand,
+        name: command.name,
+        shell,
+      });
+    } catch (error) {
+      showError(RUN_ERROR, error);
+      return;
+    }
+    clearError(RUN_ERROR);
+    onUseCommand();
   }
 
   return (
