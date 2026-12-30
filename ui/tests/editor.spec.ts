@@ -1,3 +1,4 @@
+import { Locator } from '@playwright/test';
 import { expect, test } from './app';
 
 const SCRIPT = ['#!/bin/bash']
@@ -98,6 +99,22 @@ test('suggests names and types of parameters', async ({ app, page }) => {
   await expect(options).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(app.text).toHaveText('ls ?{@uuid}');
+});
+
+test('keeps suggestions inside of the dialog', async ({ app, page }) => {
+  await app.open();
+  await app.openAddDialog();
+  await app.replaceText(`ls ${'a'.repeat(60)} ?{`);
+  await page.keyboard.press('Control+Space');
+
+  // The dialog hides anything outside of it
+  const list = page.locator('.cm-tooltip-autocomplete');
+  await expect(list).toBeVisible();
+  const right = async (element: Locator) => {
+    const { x, width } = (await element.boundingBox())!;
+    return x + width;
+  };
+  expect(await right(list)).toBeLessThanOrEqual(await right(app.dialog));
 });
 
 test.describe('in another editor', () => {
