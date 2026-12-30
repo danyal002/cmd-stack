@@ -5,7 +5,11 @@ use std::{
     time::Duration,
 };
 
-use super::{ParameterError, date::arguments, populator::RandomNumberGenerator};
+use super::{
+    ParameterError,
+    arguments::{arguments, parse_range},
+    populator::RandomNumberGenerator,
+};
 
 /// The ports which macOS chooses from when an app does not need a specific one
 const DEFAULT_RANGE: (u16, u16) = (49152, 65535);
@@ -27,23 +31,14 @@ impl FromStr for PortParameter {
             return Ok(Self { min, max });
         };
 
-        let parse = |port: &str| {
-            port.trim()
-                .parse::<u16>()
+        let (min, max): (u32, u32) = parse_range(range)?;
+        let port = |number: u32| {
+            u16::try_from(number)
                 .ok()
                 .filter(|port| *port > 0)
-                .ok_or(ParameterError::InvalidPort(port.trim().to_string()))
+                .ok_or(ParameterError::InvalidPort(number.to_string()))
         };
-        let (min, max) = range
-            .split_once(',')
-            .ok_or(ParameterError::InvalidParameter)?;
-        let (min, max) = (parse(min)?, parse(max)?);
-        if min > max {
-            return Err(ParameterError::InvalidMinMax(
-                min.to_string(),
-                max.to_string(),
-            ));
-        }
+        let (min, max) = (port(min)?, port(max)?);
         Ok(Self { min, max })
     }
 }
@@ -51,22 +46,24 @@ impl FromStr for PortParameter {
 impl PortParameter {
     /// Returns a random port that is free, and is not one of the `used` values.
     ///
-    /// If every port that was tried is used, it returns the last one. The command then shows a
+    /// If every port that was tried is used, it returns one of them. The command then shows a
     /// clear error, since most programs do so if a port is used.
     pub fn generate_value(&self, rng: &mut dyn RandomNumberGenerator, used: &[String]) -> String {
-        let mut port = self.min;
-        for _ in 0..MAX_ATTEMPTS {
-            port = rng.generate_range(self.min.into(), self.max.into()) as u16;
-            if !used.contains(&port.to_string()) && is_free(port) {
-                break;
-            }
-        }
-        port.to_string()
+        let (min, max) = (usize::from(self.min), usize::from(self.max));
+        let count = max - min + 1;
+        let first = rng.generate_range(self.min.into(), self.max.into()) as usize - min;
+
+        let candidates =
+            || (0..count.min(MAX_ATTEMPTS)).map(|i| (min + (first + i) % count) as u16);
+        candidates()
+            .find(|port| !used.contains(&port.to_string()) && is_free(*port))
+            .unwrap_or((min + first) as u16)
+            .to_string()
     }
 }
 
 /// Only uses local addresses, since macOS may otherwise ask whether to allow connections
-fn is_free(port: u16) -> bool {
+pub(super) fn is_free(port: u16) -> bool {
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     // An app which listens on every address does not always prevent others from using a local one
     TcpStream::connect_timeout(&address, Duration::from_millis(50)).is_err()

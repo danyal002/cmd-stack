@@ -1,7 +1,8 @@
 /**
  * Replaces the Rust backend in the browser. It only behaves like the real one as far as the tests
  * need it to, ex. it only knows the `?{}`, `?{name}`, `?{name=default}` and
- * `?{name=@choice[a,b]}` and `?{@unix}` parameters. Everything else about parameters is covered by the tests in Rust.
+ * `?{name=@choice[a,b]}`, `?{@unix}`
+ * and `?{@port}` parameters. Everything else about parameters is covered by the tests in Rust.
  */
 
 export interface FakeCommand {
@@ -17,6 +18,8 @@ export interface FakeCommand {
 export interface BackendOptions {
   commands: Partial<FakeCommand>[];
   config: Record<string, unknown>;
+  /** Changes from when the app stopped, by the ID of the command */
+  recovered: Record<number, string>;
 }
 
 export interface FakeBackend {
@@ -33,6 +36,10 @@ export interface FakeBackend {
   copied: string | null;
   /** The value of `?{@unix}` parameters */
   time: string;
+  /** The port which is free */
+  port: string;
+  unsavedChanges: Record<number, string>;
+  hasQuit: boolean;
   /** Sends an event, as if it came from the backend */
   emit: (event: string) => void;
 }
@@ -44,7 +51,11 @@ declare global {
 }
 
 /** Runs in the browser before the app, so this cannot use anything outside of it */
-export function installBackend({ commands, config }: BackendOptions) {
+export function installBackend({
+  commands,
+  config,
+  recovered,
+}: BackendOptions) {
   const backend: FakeBackend = {
     commands: commands.map((command, i) => ({
       id: i + 1,
@@ -70,6 +81,9 @@ export function installBackend({ commands, config }: BackendOptions) {
     editorFiles: {},
     copied: null,
     time: '1',
+    port: '3000',
+    unsavedChanges: {},
+    hasQuit: false,
     emit(event) {
       listeners.filter((l) => l.event === event).forEach((l) => l.callback());
     },
@@ -95,6 +109,9 @@ export function installBackend({ commands, config }: BackendOptions) {
       if (content === '@unix') {
         const data = { milliseconds: false };
         parameters.set(content, { name: null, type: 'Unix', data });
+      } else if (content === '@port') {
+        const data = { min: 1, max: 9999 };
+        parameters.set(content, { name: null, type: 'Port', data });
       } else if (content === '') {
         parameters.set(`#${blankCount++}`, { name: null, type: 'Blank' });
       } else if (name && value.startsWith('@choice[')) {
@@ -108,6 +125,23 @@ export function installBackend({ commands, config }: BackendOptions) {
       }
     }
     return parameters;
+  }
+
+  /** The value of parameters which the user does not provide */
+  const generated = (): Record<string, string> => ({
+    '@unix': backend.time,
+    '@port': backend.port,
+  });
+
+  /** Every place where a parameter is used, with its name in `parse` */
+  function usages(text: string) {
+    let blankCount = 0;
+    return [...text.matchAll(/\?\{([^}]*)\}/g)].map((match) => ({
+      index: match.index,
+      length: match[0].length,
+      name: match[1] === '' ? `#${blankCount++}` : match[1].replace(/=.*$/, ''),
+      isDefinition: match[1].includes('='),
+    }));
   }
 
   const functions: Record<string, (args: any) => unknown> = {
@@ -140,24 +174,43 @@ export function installBackend({ commands, config }: BackendOptions) {
     update_command_last_used: () => {},
 
     parse_parameters: ({ command }) => [...parse(command).values()],
-    analyze_parameters: () => [],
+    analyze_parameters: ({ command }) => {
+      if (/\?\{[^}]*$/m.test(command)) return [];
+      const parameters = parse(command);
+      return usages(command).map(({ index, length, name, isDefinition }) => ({
+        from: index,
+        to: index + length,
+        is_definition: isDefinition,
+        parameter: parameters.get(name),
+        problem: null,
+      }));
+    },
     generate_parameters: ({ command }) => [
       '',
-      [...parse(command).keys()].map((key) =>
-        key === '@unix' ? backend.time : '',
-      ),
+      [...parse(command).keys()].map((key) => generated()[key] ?? ''),
     ],
+    update_times: ({ command, paramValues }) =>
+      [...parse(command).keys()].map((key, i) =>
+        key === '@unix' ? backend.time : paramValues[i],
+      ),
+    replace_used_ports: ({ command, paramValues }) =>
+      [...parse(command).keys()].map((key, i) =>
+        key === '@port' ? backend.port : paramValues[i],
+      ),
     replace_parameters: ({ command, paramValues }) => {
       const names = [...parse(command).keys()];
-      let blankCount = 0;
-      const text = command.replace(
-        /\?\{([^}]*)\}/g,
-        (_: string, content: string) => {
-          const name = content === '' ? `#${blankCount++}` : content;
-          return paramValues[names.indexOf(name.replace(/=.*$/, ''))];
-        },
-      );
-      return { command: text, values: [] };
+      const values: { from: number; to: number; parameter: number }[] = [];
+      let text = '';
+      let lastEnd = 0;
+      for (const { index, length, name } of usages(command)) {
+        text += command.slice(lastEnd, index);
+        lastEnd = index + length;
+        const parameter = names.indexOf(name);
+        const from = text.length;
+        text += paramValues[parameter];
+        values.push({ from, to: text.length, parameter });
+      }
+      return { command: text + command.slice(lastEnd), values };
     },
     format_script: ({ script }) => `${script}\n# formatted`,
 
@@ -169,6 +222,14 @@ export function installBackend({ commands, config }: BackendOptions) {
     },
     read_editor_changes: ({ commandId }) =>
       backend.editorFiles[commandId] ?? null,
+
+    set_unsaved_changes: ({ changes }) => {
+      backend.unsavedChanges = changes;
+    },
+    recover_unsaved_changes: () => recovered,
+    quit: () => {
+      backend.hasQuit = true;
+    },
 
     read_config: () => backend.config,
     write_config: ({ config }) => {

@@ -27,7 +27,7 @@ To run a script, CmdStack writes it to a temporary file that only you can access
 
 ## Your own editor
 
-Use the **Open in** button above a script to edit it in your favourite editor. Each time you save the file there, the changes appear in CmdStack, where you can save or cancel them. The file is deleted when you quit CmdStack. You can choose the editor in the settings.
+Use the **Open in** button above a script to edit it in your favourite editor. Each time you save the file there, the changes appear in CmdStack, where you can save or cancel them. A dot next to a command means that it has changes you did not save yet, and CmdStack asks before you quit with any of these. The file is deleted when you quit. You can choose the editor in the settings.
 
 The CLI uses `$VISUAL` or `$EDITOR` when you update a script.
 

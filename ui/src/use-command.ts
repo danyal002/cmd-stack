@@ -1,4 +1,5 @@
 import { clearError, showError, showNotice } from '@/lib/notifications';
+import { hasDraftAtom } from '@/lib/unsaved-changes';
 import { summarizeCommand } from '@/lib/utils';
 import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { atomWithRefresh } from 'jotai/utils';
@@ -20,12 +21,7 @@ export function useCommand() {
   return useAtom(configAtom);
 }
 
-const hasUnsavedChangesAtom = atom(false);
 const pendingSelectionAtom = atom<Command['id'] | null>(null);
-
-export function useSetHasUnsavedChanges() {
-  return useSetAtom(hasUnsavedChangesAtom);
-}
 
 /** The command to select once the user agrees to discard their changes */
 export function usePendingSelection() {
@@ -35,7 +31,7 @@ export function usePendingSelection() {
 /** Selects a command, or asks the user first if they have unsaved changes */
 const selectCommandAtom = atom(null, (get, set, id: Command['id']) => {
   if (get(configAtom).selected === id) return;
-  if (get(hasUnsavedChangesAtom)) {
+  if (get(hasDraftAtom)) {
     set(pendingSelectionAtom, id);
   } else {
     set(configAtom, { selected: id });
@@ -43,7 +39,7 @@ const selectCommandAtom = atom(null, (get, set, id: Command['id']) => {
 });
 
 const selectNewCommandAtom = atom(null, (get, set, id: Command['id']) => {
-  if (get(hasUnsavedChangesAtom)) {
+  if (get(hasDraftAtom)) {
     // Do not interrupt the user, since they did not ask to leave the open command
     showNotice('Command added');
   } else {
@@ -79,7 +75,7 @@ const deleteCommandAtom = atom(null, async (get, set, id: Command['id']) => {
     startTransition(() => {
       set(allCommandsAtom);
       // Do not interrupt the user if they are editing another command by now
-      if (!get(hasUnsavedChangesAtom)) set(configAtom, { selected: id });
+      if (!get(hasDraftAtom)) set(configAtom, { selected: id });
     });
   }
   showNotice(

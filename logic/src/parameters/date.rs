@@ -2,7 +2,7 @@ use chrono::{DateTime, Datelike, Local, NaiveDateTime, Timelike, Utc};
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
-use super::ParameterError;
+use super::{ParameterError, arguments::arguments};
 
 const DEFAULT_FORMAT: &str = "YYYY-MM-DD";
 
@@ -26,10 +26,10 @@ impl FromStr for DateParameter {
             (format, utc) = (DEFAULT_FORMAT, true);
         }
 
-        if !parse_format(format)
+        let has_units = parse_format(format)?
             .iter()
-            .any(|p| matches!(p, Part::Unit(_)))
-        {
+            .any(|part| matches!(part, Part::Unit(_)));
+        if !has_units {
             return Err(ParameterError::InvalidDateFormat(format.to_string()));
         }
         Ok(Self {
@@ -47,6 +47,7 @@ impl DateParameter {
             now.naive_local()
         };
         parse_format(&self.format)
+            .unwrap_or_default()
             .iter()
             .map(|part| match part {
                 Part::Unit(unit) => unit.format(&time),
@@ -54,26 +55,6 @@ impl DateParameter {
             })
             .collect()
     }
-}
-
-/// Returns the text within the brackets of a type, or None if it does not have any
-pub(super) fn arguments<'a>(
-    parameter: &'a str,
-    type_name: &str,
-) -> Result<Option<&'a str>, ParameterError> {
-    let rest = parameter
-        .strip_prefix("?{")
-        .and_then(|s| s.strip_suffix('}'))
-        .and_then(|s| s.trim().strip_prefix(type_name))
-        .ok_or(ParameterError::InvalidParameter)?
-        .trim();
-    if rest.is_empty() {
-        return Ok(None);
-    }
-    rest.strip_prefix('[')
-        .and_then(|s| s.strip_suffix(']'))
-        .map(|s| Some(s.trim()))
-        .ok_or(ParameterError::InvalidParameter)
 }
 
 fn split_utc(arguments: &str) -> (&str, bool) {
@@ -117,33 +98,71 @@ enum Part {
 }
 
 /// Longer units come first, since some start with the same letters as others
-const UNITS: [(&str, Unit); 11] = [
+const UNITS: [(&str, Unit); 12] = [
     ("YYYY", Unit::Year),
     ("yyyy", Unit::Year),
     ("YY", Unit::ShortYear),
+    ("yy", Unit::ShortYear),
     ("MM", Unit::Month),
     ("DD", Unit::Day),
     ("dd", Unit::Day),
     ("HH", Unit::Hour),
+    ("hh", Unit::Hour),
     ("mm", Unit::Minute),
     ("SSS", Unit::Millisecond),
     ("SS", Unit::Second),
-    ("ss", Unit::Second),
 ];
 
-/// Anything that is not a unit is used as is.
+/// Splits a format into units, and text which is used as is.
 ///
-/// `MM` is often used for both months and minutes. It is a minute if it comes after the hour or
-/// before the second, as in `HH:MM:SS`, and otherwise a month.
-fn parse_format(mut format: &str) -> Vec<Part> {
+/// Returns an error for text which looks like a unit but is not one, such as `MMM`.
+fn parse_format(format: &str) -> Result<Vec<Part>, ParameterError> {
     let mut parts = Vec::new();
-    while let Some(c) = format.chars().next() {
-        let unit = UNITS.iter().find(|(text, _)| format.starts_with(text));
+    let mut rest = format;
+    while let Some(c) = rest.chars().next() {
+        let unit = UNITS
+            .iter()
+            .find(|(text, _)| rest.starts_with(text) || rest.starts_with(&seconds(text)));
         let length = unit.map_or(c.len_utf8(), |(text, _)| text.len());
         parts.push(unit.map_or(Part::Text(c), |(_, unit)| Part::Unit(*unit)));
-        format = &format[length..];
+        rest = &rest[length..];
     }
 
+    // `T` and `Z` are also next to units in ISO 8601
+    for word in format.split(|c: char| !c.is_alphabetic() || c == 'T' || c == 'Z') {
+        let is_unit = !word.is_empty() && word.chars().all(|c| "YyMmDdHhSs".contains(c));
+        if is_unit && !is_only_units(word) {
+            return Err(ParameterError::InvalidDateFormat(word.to_string()));
+        }
+    }
+
+    resolve_months(&mut parts);
+    Ok(parts)
+}
+
+/// Seconds can also be lowercase. The other units have to be listed, since `mm` is not `MM`
+fn seconds(unit: &str) -> String {
+    unit.replace('S', "s")
+}
+
+fn is_only_units(mut word: &str) -> bool {
+    while !word.is_empty() {
+        let Some((text, _)) = UNITS
+            .iter()
+            .find(|(text, _)| word.starts_with(text) || word.starts_with(&seconds(text)))
+        else {
+            return false;
+        };
+        word = &word[text.len()..];
+    }
+    true
+}
+
+/// Decides whether each `MM` and `mm` is a month or a minute, since both are used for either.
+///
+/// This depends on the closest unit. It is a minute after an hour or before a second, as in
+/// `HH:MM:SS`, and a month next to a year or day, as in `yyyy-mm-dd`.
+fn resolve_months(parts: &mut [Part]) {
     let units: Vec<(usize, Unit)> = parts
         .iter()
         .enumerate()
@@ -152,14 +171,52 @@ fn parse_format(mut format: &str) -> Vec<Part> {
             Part::Text(_) => None,
         })
         .collect();
-    for (position, (i, unit)) in units.iter().enumerate() {
-        let is_after_hour = position > 0 && units[position - 1].1 == Unit::Hour;
-        let is_before_second = matches!(units.get(position + 1), Some((_, Unit::Second)));
-        if *unit == Unit::Month && (is_after_hour || is_before_second) {
-            parts[*i] = Part::Unit(Unit::Minute);
+
+    // How closely two units belong together. ex. `HH:MM` more than `HH MM`
+    let closeness = |from: usize, to: usize| {
+        let between = &parts[from + 1..to];
+        let has_space = between
+            .iter()
+            .any(|part| matches!(part, Part::Text(c) if c.is_whitespace()));
+        match (between.is_empty(), has_space) {
+            (true, _) => 3,
+            (_, false) => 2,
+            (_, true) => 1,
+        }
+    };
+
+    let mut resolved = Vec::new();
+    for (position, &(i, unit)) in units.iter().enumerate() {
+        if !matches!(unit, Unit::Month | Unit::Minute) {
+            continue;
+        }
+        let previous = position.checked_sub(1).map(|p| units[p]);
+        let next = units.get(position + 1).copied();
+
+        let (mut time, mut date) = (0, 0);
+        if let Some((from, unit)) = previous {
+            match unit {
+                Unit::Hour => time = time.max(closeness(from, i)),
+                Unit::Year | Unit::ShortYear | Unit::Day => date = date.max(closeness(from, i)),
+                _ => (),
+            }
+        }
+        if let Some((to, unit)) = next {
+            match unit {
+                Unit::Second => time = time.max(closeness(i, to)),
+                Unit::Year | Unit::ShortYear | Unit::Day => date = date.max(closeness(i, to)),
+                _ => (),
+            }
+        }
+        if time > 0 && time >= date {
+            resolved.push((i, Unit::Minute));
+        } else if date > 0 {
+            resolved.push((i, Unit::Month));
         }
     }
-    parts
+    for (i, unit) in resolved {
+        parts[i] = Part::Unit(unit);
+    }
 }
 
 #[cfg(test)]
@@ -188,6 +245,18 @@ mod tests {
             ("?{@date[MM-DD HH]}", "03-09 14"),
             ("?{@date[HH, DD]}", "14, 09"),
             ("?{@date[é YYYY]}", "é 2026"),
+            // Lowercase
+            ("?{@date[yyyy-mm-dd]}", "2026-03-09"),
+            ("?{@date[dd/mm/yy hh:mm:ss]}", "09/03/26 14:05:07"),
+            ("?{@date[mm]}", "05"),
+            ("?{@date[MM]}", "03"),
+            // Months and minutes next to both kinds of units
+            ("?{@date[HH MM/DD]}", "14 03/09"),
+            ("?{@date[HH:MM DD/MM]}", "14:05 09/03"),
+            ("?{@date[MM/DD HH:MM]}", "03/09 14:05"),
+            ("?{@date[YYYYMMDDHHMMSS]}", "20260309140507"),
+            ("?{@date[YYYY-MM-DDTHH:MM:SSZ]}", "2026-03-09T14:05:07Z"),
+            ("?{@date[YYYY-MM-DD at HH:MM]}", "2026-03-09 at 14:05"),
         ] {
             assert_eq!(format(parameter), expected, "{parameter}");
         }
@@ -212,7 +281,15 @@ mod tests {
 
     #[test]
     fn test_from_str_errors() {
-        for input in ["?{@date[]}", "?{@date[hello]}", "?{@date[, utc]}"] {
+        for input in [
+            "?{@date[]}",
+            "?{@date[hello]}",
+            "?{@date[, utc]}",
+            "?{@date[DD MMM YYYY]}",
+            "?{@date[YYY]}",
+            "?{@date[D/M/YYYY]}",
+            "?{@date[HH:MM:S]}",
+        ] {
             assert!(
                 matches!(
                     DateParameter::from_str(input),

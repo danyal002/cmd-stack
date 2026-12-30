@@ -27,6 +27,7 @@ interface CommandBoxProps {
 
   filled: FilledCommand;
   isFilledCurrent: boolean;
+  onBeforeRun: () => Promise<string | null>;
   /** Called when a single command is changed before running it, without saving the change */
   onChangeFilled: (text: string) => void;
   /** Why the parameters cannot be filled in */
@@ -56,6 +57,7 @@ export function CommandBox({
   onCancel,
   filled,
   isFilledCurrent,
+  onBeforeRun,
   onChangeFilled,
   problem,
   parameters,
@@ -156,6 +158,7 @@ export function CommandBox({
               command={command}
               generatedCommand={filled.command}
               isCurrent={isFilledCurrent}
+              onBeforeRun={onBeforeRun}
               isInvalid={problem !== null}
             />
           )}

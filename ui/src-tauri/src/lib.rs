@@ -13,7 +13,7 @@ use logic::{
         SearchCommandError, UpdateCommandError,
     },
     config::{Config, ConfigReadError, ConfigWriteError, UiDefaultTerminal},
-    external_editor::{self, EditSession, EditorApp, installed_editors},
+    external_editor::{self, EditSession, EditorApp, installed_editors, open_file},
     format::FormatError,
     parameters::{
         ParameterError,
@@ -24,21 +24,25 @@ use logic::{
         discard_script, export_file_name, export_script, prepare_script, prepare_sourced_script,
         quote,
     },
+    unsaved::{UnsavedChanges, save_unsaved_changes, take_unsaved_changes},
 };
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Emitter, Manager, RunEvent, State, Wry,
+    AppHandle, Emitter, Manager, RunEvent, State, WindowEvent, Wry,
     menu::{Menu, MenuItem, PredefinedMenuItem},
 };
 use tauri_plugin_dialog::DialogExt;
 use thiserror::Error;
 
 const SETTINGS_MENU_ID: &str = "settings";
+const QUIT_MENU_ID: &str = "quit";
 
 pub struct Ui {
     logic: RwLock<Logic>,
     /// The scripts which are open in another editor, by the ID of the command
     edit_sessions: Mutex<HashMap<i64, EditSession>>,
+    /// The changes in the frontend which are not saved
+    unsaved_changes: Mutex<UnsavedChanges>,
 }
 
 #[derive(Error, Debug)]
@@ -73,6 +77,8 @@ pub enum UiError {
     NoEditor,
     #[error("{0}")]
     Editor(io::Error),
+    #[error("Failed to read the unsaved changes: {0}")]
+    Unsaved(io::Error),
     #[error("Failed to open the website: {0}")]
     OpenWebsite(io::Error),
 }
@@ -443,29 +449,108 @@ async fn open_in_editor(
     state: State<'_, Ui>,
 ) -> Result<String, UiError> {
     let editor = Config::read()?.default_editor.ok_or(UiError::NoEditor)?;
-    let mut sessions = state.edit_sessions.lock().map_err(|_| UiError::Race)?;
-    let session = match sessions.entry(command_id) {
-        Entry::Occupied(entry) => {
-            let session = entry.into_mut();
-            session.update(&text).map_err(UiError::Editor)?;
-            session
-        }
-        Entry::Vacant(entry) => {
-            entry.insert(EditSession::new(&text, name.as_deref()).map_err(UiError::Editor)?)
-        }
+    let path = {
+        let mut sessions = state.edit_sessions.lock().map_err(|_| UiError::Race)?;
+        let session = match sessions.entry(command_id) {
+            Entry::Occupied(entry) => {
+                let session = entry.into_mut();
+                session.update(&text).map_err(UiError::Editor)?;
+                session
+            }
+            Entry::Vacant(entry) => {
+                entry.insert(EditSession::new(&text, name.as_deref()).map_err(UiError::Editor)?)
+            }
+        };
+        session.path().to_path_buf()
     };
-    session.open(&editor).map_err(UiError::Editor)?;
+    // This can take a while, so other scripts can be read in the meantime
+    open_file(&editor, &path).map_err(UiError::Editor)?;
     Ok(external_editor::normalize(&text))
 }
 
 /// Returns the text of a command that is open in the user's editor
 #[tauri::command]
-fn read_editor_changes(command_id: i64, state: State<Ui>) -> Result<Option<String>, UiError> {
-    let sessions = state.edit_sessions.lock().map_err(|_| UiError::Race)?;
-    let Some(session) = sessions.get(&command_id) else {
+async fn read_editor_changes(
+    command_id: i64,
+    state: State<'_, Ui>,
+) -> Result<Option<String>, UiError> {
+    let mut sessions = state.edit_sessions.lock().map_err(|_| UiError::Race)?;
+    let Some(session) = sessions.get_mut(&command_id) else {
         return Ok(None);
     };
     session.read().map_err(UiError::Editor)
+}
+
+/// Lets the backend know about changes which are not saved, so that they are not lost when quitting
+#[tauri::command]
+fn set_unsaved_changes(changes: UnsavedChanges, state: State<Ui>) -> Result<(), UiError> {
+    *state.unsaved_changes.lock().map_err(|_| UiError::Race)? = changes;
+    Ok(())
+}
+
+/// Returns the changes which were not saved when the app stopped the last time
+#[tauri::command]
+fn recover_unsaved_changes() -> Result<UnsavedChanges, UiError> {
+    take_unsaved_changes().map_err(UiError::Unsaved)
+}
+
+/// Quits without saving, which the user agreed to
+#[tauri::command]
+fn quit(app: AppHandle, state: State<Ui>) -> Result<(), UiError> {
+    let lock_error = |_| UiError::Race;
+    state.unsaved_changes.lock().map_err(lock_error)?.clear();
+    state
+        .edit_sessions
+        .lock()
+        .map_err(|_| UiError::Race)?
+        .clear();
+    app.exit(0);
+    Ok(())
+}
+
+/// Returns every change which would be lost by quitting, including those the frontend did not see
+fn unsaved_changes(ui: &Ui) -> UnsavedChanges {
+    let mut changes = match ui.unsaved_changes.lock() {
+        Ok(changes) => changes.clone(),
+        Err(_) => UnsavedChanges::new(),
+    };
+    if let Ok(sessions) = ui.edit_sessions.lock() {
+        changes.extend(
+            sessions
+                .iter()
+                .filter_map(|(id, session)| Some((*id, session.unread_text()?))),
+        );
+    }
+    changes
+}
+
+/// Returns whether the app can quit immediately. Otherwise, the frontend asks the user
+fn can_quit(app: &AppHandle) -> bool {
+    let can_quit = unsaved_changes(&app.state::<Ui>()).is_empty();
+    if !can_quit {
+        let _ = app.emit("quit-requested", ());
+    }
+    can_quit
+}
+
+#[tauri::command]
+fn update_times(
+    command: String,
+    param_values: Vec<String>,
+    state: State<Ui>,
+) -> Result<Vec<String>, UiError> {
+    let logic = state.logic.read().map_err(|_| UiError::Race)?;
+    Ok(logic.update_times(&command, param_values)?)
+}
+
+#[tauri::command]
+fn replace_used_ports(
+    command: String,
+    param_values: Vec<String>,
+    state: State<Ui>,
+) -> Result<Vec<String>, UiError> {
+    let logic = state.logic.read().map_err(|_| UiError::Race)?;
+    Ok(logic.replace_used_ports(&command, param_values)?)
 }
 
 #[tauri::command]
@@ -499,6 +584,16 @@ fn create_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         )?;
         // After "About" and its separator
         app_menu.insert_items(&[&settings, &PredefinedMenuItem::separator(app)?], 2)?;
+
+        // The default item quits immediately, without a way to ask about unsaved changes
+        app_menu.remove_at(app_menu.items()?.len() - 1)?;
+        app_menu.append(&MenuItem::with_id(
+            app,
+            QUIT_MENU_ID,
+            "Quit CmdStack",
+            true,
+            Some("CmdOrCtrl+Q"),
+        )?)?;
     }
     Ok(menu)
 }
@@ -516,11 +611,21 @@ pub fn run() {
             if event.id() == SETTINGS_MENU_ID {
                 // The settings are part of the frontend
                 let _ = app.emit("open-settings", ());
+            } else if event.id() == QUIT_MENU_ID && can_quit(app) {
+                app.exit(0);
+            }
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && !can_quit(window.app_handle())
+            {
+                api.prevent_close();
             }
         })
         .manage(Ui {
             logic: logic.into(),
             edit_sessions: Mutex::default(),
+            unsaved_changes: Mutex::default(),
         })
         .invoke_handler(tauri::generate_handler![
             list_commands,
@@ -544,16 +649,26 @@ pub fn run() {
             choose_other_editor,
             open_in_editor,
             read_editor_changes,
-            open_repository
+            open_repository,
+            set_unsaved_changes,
+            recover_unsaved_changes,
+            quit,
+            update_times,
+            replace_used_ports
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|app, event| {
-            if let RunEvent::Exit = event
-                && let Ok(mut sessions) = app.state::<Ui>().edit_sessions.lock()
-            {
+            if let RunEvent::Exit = event {
+                let ui = app.state::<Ui>();
+                let changes = unsaved_changes(&ui);
+                if !changes.is_empty() {
+                    let _ = save_unsaved_changes(&changes);
+                }
                 // Values are not dropped when the app exits, which would leave the files behind
-                sessions.clear();
+                if let Ok(mut sessions) = ui.edit_sessions.lock() {
+                    sessions.clear();
+                }
             }
         });
 }

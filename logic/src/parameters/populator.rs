@@ -4,6 +4,7 @@ use rand::{RngExt, rngs::ThreadRng};
 use super::{
     GenerateRandomValues, ParameterError,
     parser::{ParsedCommand, SerializableParameter},
+    port::is_free,
 };
 use crate::Logic;
 
@@ -78,19 +79,52 @@ impl Logic {
         let filled = command.fill(&generated_parameters)?;
         Ok((filled.command, generated_parameters))
     }
+
+    /// Replaces the values of parameters which are the current time
+    pub fn update_times(
+        &self,
+        command: &str,
+        mut values: Vec<String>,
+    ) -> Result<Vec<String>, ParameterError> {
+        let now = Local::now();
+        let parameters = self.parse_parameters(command)?.parameters;
+        for (parameter, value) in parameters.iter().zip(&mut values) {
+            match &parameter.kind {
+                SerializableParameter::Date(param) => *value = param.generate_value(now),
+                SerializableParameter::Timestamp(param) => *value = param.generate_value(now),
+                SerializableParameter::Unix(param) => *value = param.generate_value(now),
+                _ => (),
+            }
+        }
+        Ok(values)
+    }
+
+    /// Replaces the values of ports which are not free anymore
+    pub fn replace_used_ports(
+        &self,
+        command: &str,
+        mut values: Vec<String>,
+    ) -> Result<Vec<String>, ParameterError> {
+        let parameters = self.parse_parameters(command)?.parameters;
+        for (i, parameter) in parameters.iter().enumerate().take(values.len()) {
+            if let SerializableParameter::Port(param) = &parameter.kind
+                && !values[i].parse().is_ok_and(is_free)
+            {
+                values[i] = param.generate_value(&mut ThreadRng::default(), &values);
+            }
+        }
+        Ok(values)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        Logic,
-        parameters::{
-            RandomNumberGenerator,
-            boolean::BooleanParameter,
-            int::IntParameter,
-            parser::{Parameter, ParsedCommand, SerializableParameter},
-            string::StringParameter,
-        },
+    use crate::parameters::{
+        RandomNumberGenerator,
+        boolean::BooleanParameter,
+        int::IntParameter,
+        parser::{Parameter, ParsedCommand, SerializableParameter},
+        string::StringParameter,
     };
 
     pub struct MockRng {
@@ -128,7 +162,7 @@ mod tests {
 
     #[test]
     fn test_populate_parameters_1() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let rng = Box::new(MockRng::new(vec![0, 1, 2, 4]));
 
@@ -158,7 +192,7 @@ mod tests {
 
     #[test]
     fn test_populate_parameters_2() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let rng = Box::new(MockRng::new(vec![2, 3, 4, 7]));
 
@@ -195,7 +229,7 @@ mod tests {
 
     #[test]
     fn test_populate_parameters_blank_1() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let rng = Box::new(MockRng::new(vec![2, 0]));
 
@@ -243,7 +277,7 @@ mod tests {
 
     #[test]
     fn test_populate_parameters_no_parameters() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let rng = Box::new(MockRng::new(vec![0, 1, 2, 4]));
 
@@ -261,7 +295,7 @@ mod tests {
 
     #[test]
     fn test_populate_parameters_empty() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let rng = Box::new(MockRng::new(vec![0, 1, 2, 4]));
 
@@ -279,7 +313,7 @@ mod tests {
 
     #[test]
     fn test_populate_parameters_too_many_blank_param_values() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let rng = Box::new(MockRng::new(vec![2, 0]));
 
@@ -301,7 +335,7 @@ mod tests {
 
     #[test]
     fn test_populate_parameters_too_few_blank_param_values() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
 
         let rng = Box::new(MockRng::new(vec![2, 0]));
 
@@ -315,5 +349,34 @@ mod tests {
             Some(rng),
         );
         assert!(ret.is_err());
+    }
+
+    #[test]
+    fn test_only_times_are_updated() {
+        let logic = crate::test_logic();
+        let values = ["a", "0", "b", "0"].map(str::to_string).to_vec();
+        let updated = logic
+            .update_times("?{} ?{@unix} ?{@uuid} ?{@date[YYYY]}", values)
+            .unwrap();
+        assert_eq!((updated[0].as_str(), updated[2].as_str()), ("a", "b"));
+        assert_eq!(updated[1].len(), 10);
+        assert_eq!(updated[3].len(), 4);
+    }
+
+    #[test]
+    fn test_only_used_ports_are_replaced() {
+        let logic = crate::test_logic();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let used = listener.local_addr().unwrap().port().to_string();
+
+        let command = "?{} ?{@port} ?{@port}";
+        let first = vec![used.clone(), used.clone(), "50321".to_string()];
+        let replaced = logic.replace_used_ports(command, first.clone()).unwrap();
+        assert_eq!((&replaced[0], &replaced[2]), (&first[0], &first[2]));
+        assert_ne!(replaced[1], used);
+        assert_eq!(
+            logic.replace_used_ports(command, replaced.clone()).unwrap(),
+            replaced
+        );
     }
 }

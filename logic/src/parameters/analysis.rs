@@ -143,7 +143,7 @@ mod tests {
 
     fn analyze(command: &str) -> Vec<Summary> {
         let utf16: Vec<u16> = command.encode_utf16().collect();
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
         logic
             .analyze_parameters(command)
             .into_iter()
@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn test_agrees_with_parser() {
-        let logic = Logic::try_default().unwrap();
+        let logic = crate::test_logic();
         for command in [
             "ls",
             "?{}",

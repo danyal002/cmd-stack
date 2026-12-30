@@ -19,7 +19,7 @@ yarn tauri dev                   # The app
 ```
 
 > [!NOTE]
-> These use the same stack as the installed versions, in `~/Library/Application Support/cmdstack`.
+> These use the same stack as the installed versions, in `~/Library/Application Support/cmdstack`. A newer version can change it in a way that older versions do not support, so back it up first. The tests do not use it.
 
 | Directory | |
 | --- | --- |

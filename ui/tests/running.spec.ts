@@ -17,6 +17,7 @@ test('fills in the parameters', async ({ app, page }) => {
   await expect(app.text).toHaveText('rm new && echo new');
   await app.button(RUN).click();
   await app.button('Copy').click();
+  await expect.poll(() => app.calls('execute_in_terminal')).toHaveLength(1);
 
   const [call] = await app.calls('execute_in_terminal');
   expect(call).toMatchObject({ command: 'rm new && echo new', shell: 'New' });
@@ -64,11 +65,53 @@ test('keeps the time up to date, unless the command is changed', async ({
   const [call] = await app.calls('execute_in_terminal');
   expect(call.command).toBe('echo 2 api');
 
-  // Single commands can be changed before running them
-  await app.replaceText('echo mine');
+  // Single commands can be changed before running them. The cursor is before ` api`
+  await app.text.click();
+  await page.keyboard.press('Meta+ArrowRight');
+  for (let i = 0; i < ' api'.length; i++)
+    await page.keyboard.press('ArrowLeft');
   await setTime('3');
+  await expect(app.text).toHaveText('echo 3 api');
+  await page.keyboard.type('!');
+  await expect(app.text).toHaveText('echo 3! api');
+
+  await setTime('4');
   await page.waitForTimeout(1500);
-  await expect(app.text).toHaveText('echo mine');
+  await expect(app.text).toHaveText('echo 3! api');
+});
+
+test('uses another port if it is not free anymore', async ({ app, page }) => {
+  await app.open({
+    commands: [{ name: 'Serve', command: 'serve ?{@port}' }],
+  });
+  await app.select('Serve');
+  await expect(app.text).toHaveText('serve 3000');
+  await app.button(RUN).click();
+  await expect.poll(() => app.calls('execute_in_terminal')).toHaveLength(1);
+
+  await page.evaluate(() => {
+    window.backend.port = '3001';
+  });
+  await app.button(RUN).click();
+  await expect(app.notifications).toContainText('Used another port');
+  await expect(app.text).toHaveText('serve 3001');
+  const commands = await app.calls('execute_in_terminal');
+  expect(commands.map((c) => c.command)).toEqual(['serve 3000', 'serve 3001']);
+});
+
+test('clicking a value selects its parameter', async ({ app, page }) => {
+  await app.open({ commands: COMMANDS });
+  await app.select('Shell');
+  await app.edit('echo ?{app=web}\necho ?{app}');
+  await app.button('Save').click();
+  await app.text.getByText('web').last().click();
+  await expect(page.getByLabel('app')).toBeFocused();
+
+  // The cursor is placed on the same parameter in the editor
+  await app.text.getByText('web').last().dblclick();
+  await expect(app.button(/^Edit/)).toHaveClass(/shadow/);
+  await page.keyboard.type('X');
+  await expect(app.text).toContainText('echo ?{app=web}echo X');
 });
 
 test('never runs or copies the previous value', async ({ app, page }) => {

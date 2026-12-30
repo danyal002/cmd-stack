@@ -20,6 +20,7 @@ export class App {
     await this.page.addInitScript(installBackend, {
       commands: [],
       config: {},
+      recovered: {},
       ...options,
     });
     await this.page.goto('/');
@@ -112,8 +113,15 @@ export class App {
     return this.page.evaluate(() => window.backend.commands);
   }
 
-  get(key: 'config' | 'copied' | 'editorFiles'): Promise<unknown> {
+  get(
+    key: 'config' | 'copied' | 'editorFiles' | 'unsavedChanges' | 'hasQuit',
+  ): Promise<unknown> {
     return this.page.evaluate((key) => window.backend[key], key);
+  }
+
+  /** Sends an event as if it came from the menu bar or the window */
+  emit(event: 'open-settings' | 'quit-requested'): Promise<void> {
+    return this.page.evaluate((event) => window.backend.emit(event), event);
   }
 
   /** Saves a file as if the user did so in their own editor */

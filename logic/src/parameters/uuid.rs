@@ -1,9 +1,8 @@
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 use uuid::Uuid;
 
-use super::ParameterError;
+use super::{ParameterError, arguments::arguments};
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct UuidParameter;
@@ -12,14 +11,9 @@ impl FromStr for UuidParameter {
     type Err = ParameterError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let uuid_param_regex = r"\?\{@uuid\}";
-        let re = Regex::new(uuid_param_regex).map_err(|e| {
-            ParameterError::InvalidRegex(uuid_param_regex.to_string(), e.to_string())
-        })?;
-        if re.is_match(s) {
-            Ok(UuidParameter)
-        } else {
-            Err(ParameterError::InvalidParameter)
+        match arguments(s, "@uuid")? {
+            None => Ok(Self),
+            Some(_) => Err(ParameterError::InvalidParameter),
         }
     }
 }

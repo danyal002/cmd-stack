@@ -23,8 +23,7 @@ test('opens from the menu bar, but not over another dialog', async ({
   page,
 }) => {
   await app.open();
-  const openFromMenuBar = () =>
-    page.evaluate(() => window.backend.emit('open-settings'));
+  const openFromMenuBar = () => app.emit('open-settings');
 
   await app.openAddDialog();
   await openFromMenuBar();

@@ -19,6 +19,7 @@ import {
   WidgetType,
 } from '@codemirror/view';
 import { useEffect, useRef } from 'react';
+import { difference } from './difference';
 import { nameColour, parameterHighlighting } from './parameters';
 import { language, syntaxColours } from './syntax';
 
@@ -198,9 +199,10 @@ export function ScriptViewer({
     const view = viewRef.current!;
     const doc = toText(script);
     view.dispatch({
-      changes: doc.eq(view.state.doc)
-        ? undefined
-        : { from: 0, to: view.state.doc.length, insert: doc },
+      changes: difference(view.state.doc.toString(), doc.toString()),
+      // The cursor may also be between two values which change, such as times
+      selection:
+        doc.length === view.state.doc.length ? view.state.selection : undefined,
       effects: dynamicRef.current.reconfigure(dynamicExtensions(doc)),
       annotations: [isExternal.of(true), Transaction.addToHistory.of(false)],
     });

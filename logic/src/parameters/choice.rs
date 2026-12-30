@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
-use super::ParameterError;
+use super::{ParameterError, arguments::arguments};
 
 /// A parameter where the user chooses one of the options. ex. `?{@choice[dev,prod]}`
 ///
@@ -15,15 +15,7 @@ impl FromStr for ChoiceParameter {
     type Err = ParameterError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let options = s
-            .strip_prefix("?{")
-            .and_then(|s| s.strip_suffix('}'))
-            .and_then(|s| s.trim().strip_prefix("@choice"))
-            .ok_or(ParameterError::InvalidParameter)?;
-        let options: Vec<String> = options
-            .trim()
-            .strip_prefix('[')
-            .and_then(|s| s.strip_suffix(']'))
+        let options: Vec<String> = arguments(s, "@choice")?
             .unwrap_or_default()
             .split(',')
             .map(|option| option.trim().to_string())
@@ -65,12 +57,7 @@ mod tests {
 
     #[test]
     fn test_from_str_errors() {
-        for input in [
-            "?{@choice}",
-            "?{@choice[]}",
-            "?{@choice[a]}",
-            "?{@choice[a,b}",
-        ] {
+        for input in ["?{@choice}", "?{@choice[]}", "?{@choice[a]}"] {
             assert!(
                 matches!(
                     ChoiceParameter::from_str(input),
@@ -79,7 +66,13 @@ mod tests {
                 "{input}"
             );
         }
-        for input in ["?{}", "?{choice[a,b]}", "?{@int}"] {
+        for input in [
+            "?{}",
+            "?{choice[a,b]}",
+            "?{@int}",
+            "?{@choice[a,b}",
+            "?{@choice/a}",
+        ] {
             assert!(
                 matches!(
                     ChoiceParameter::from_str(input),

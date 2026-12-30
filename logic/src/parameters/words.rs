@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
 use super::{
-    GenerateRandomValues, ParameterError, date::arguments, populator::RandomNumberGenerator,
+    GenerateRandomValues, ParameterError, arguments::arguments, populator::RandomNumberGenerator,
 };
 
 const DEFAULT_COUNT: usize = 2;
