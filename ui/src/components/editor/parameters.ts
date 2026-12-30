@@ -1,4 +1,5 @@
 import {
+  describeGenerated,
   FilledCommand,
   ParameterType,
   ParameterUsage,
@@ -173,14 +174,8 @@ function describe(parameter: NonNullable<ParameterUsage['parameter']>): string {
       return 'No default value';
     case ParameterType.Choice:
       return `One of: ${parameter.data.options.join(', ')}`;
-    case ParameterType.Uuid:
-      return 'Random UUID';
-    case ParameterType.Boolean:
-      return 'Random true or false';
-    case ParameterType.Int:
-      return `Random number from ${parameter.data.min} to ${parameter.data.max}`;
-    case ParameterType.String:
-      return `Random text, ${parameter.data.min} to ${parameter.data.max} characters`;
+    default:
+      return describeGenerated(parameter);
   }
 }
 
@@ -218,6 +213,18 @@ const TYPE_COMPLETIONS: Completion[] = [
   },
   { label: '@bool', detail: 'random true or false', apply: complete('@bool') },
   { label: '@uuid', detail: 'random UUID', apply: complete('@uuid') },
+  { label: '@date', detail: 'current date', apply: complete('@date') },
+  {
+    label: '@date[format]',
+    detail: 'current time in a format',
+    apply: complete('@date[${YYYY-MM-DD HH:MM:SS}]'),
+  },
+  {
+    label: '@timestamp',
+    detail: 'current time with its time zone',
+    apply: complete('@timestamp'),
+  },
+  { label: '@unix', detail: 'current Unix time', apply: complete('@unix') },
 ];
 
 function completeParameters(context: CompletionContext) {

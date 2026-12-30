@@ -1,12 +1,13 @@
 import {
   FilledCommand,
+  isTime,
   isUserProvided,
   Parameter,
   ParameterType,
 } from '@/types/parameter';
 import { showError } from '@/lib/notifications';
 import { invoke } from '@tauri-apps/api/core';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface ParsedCommand {
   text: string;
@@ -41,8 +42,51 @@ async function generateValues({
   );
 }
 
-/** Parses a command, and fills in its parameters */
-export function useFilledCommand(text: string) {
+/** What the user entered, or the generated value for the other parameters */
+function combineValues(
+  { parameters }: ParsedCommand,
+  userValues: Record<string, string>,
+  randomValues: Record<string, string>,
+): string[] {
+  const keys = parameterKeys(parameters);
+  const random = randomKeys(parameters);
+  return parameters.map((parameter, i) => {
+    const userValue = userValues[keys[i]];
+    if (parameter.type === ParameterType.Choice) {
+      const { options } = parameter.data;
+      // The options may have changed since the user chose one
+      return options.includes(userValue) ? userValue : options[0];
+    }
+    return isUserProvided(parameter)
+      ? (userValue ?? '')
+      : (randomValues[random[i]] ?? '');
+  });
+}
+
+function fill(
+  { text, parameters }: ParsedCommand,
+  values: string[],
+): Promise<FilledCommand> {
+  return invoke<FilledCommand>('replace_parameters', {
+    command: text,
+    paramValues: parameters.map((parameter, i) =>
+      parameter.type === ParameterType.Default
+        ? values[i] || parameter.data.value
+        : values[i],
+    ),
+  });
+}
+
+function isSame(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
+/**
+ * Parses a command, and fills in its parameters.
+ *
+ * Parameters with the current time are kept up to date, unless `isPaused` is true.
+ */
+export function useFilledCommand(text: string, isPaused: boolean) {
   // While the text is invalid, this is the last valid version of it
   const [parsed, setParsed] = useState<ParsedCommand | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -78,39 +122,22 @@ export function useFilledCommand(text: string) {
     };
   }, [text]);
 
-  /** What the user entered, or the generated value for random parameters */
-  const values = useMemo(() => {
-    if (!parsed) return [];
-
-    const keys = parameterKeys(parsed.parameters);
-    const random = randomKeys(parsed.parameters);
-    return parsed.parameters.map((parameter, i) => {
-      const userValue = userValues[keys[i]];
-      if (parameter.type === ParameterType.Choice) {
-        const { options } = parameter.data;
-        // The options may have changed since the user chose one
-        return options.includes(userValue) ? userValue : options[0];
-      }
-      return isUserProvided(parameter)
-        ? (userValue ?? '')
-        : (randomValues[random[i]] ?? '');
-    });
-  }, [parsed, userValues, randomValues]);
+  const values = useMemo(
+    () => (parsed ? combineValues(parsed, userValues, randomValues) : []),
+    [parsed, userValues, randomValues],
+  );
+  const isResultCurrent =
+    result !== null &&
+    result.parsed === parsed &&
+    isSame(result.values, values);
 
   useEffect(() => {
-    if (!parsed) return;
+    if (!parsed || isResultCurrent) return;
     let isCurrent = true;
 
-    invoke<FilledCommand>('replace_parameters', {
-      command: parsed.text,
-      paramValues: parsed.parameters.map((parameter, i) =>
-        parameter.type === ParameterType.Default
-          ? values[i] || parameter.data.value
-          : values[i],
-      ),
-    })
-      .then((newFilled) => {
-        if (isCurrent) setResult({ filled: newFilled, parsed, values });
+    fill(parsed, values)
+      .then((filled) => {
+        if (isCurrent) setResult({ filled, parsed, values });
       })
       .catch((error) =>
         showError('The parameters could not be filled in', error),
@@ -121,6 +148,55 @@ export function useFilledCommand(text: string) {
     };
   }, [parsed, values]);
 
+  const latest = useRef({ parsed, userValues, randomValues, isPaused });
+  latest.current = { parsed, userValues, randomValues, isPaused };
+  const hasTime = parsed?.parameters.some(isTime) ?? false;
+
+  useEffect(() => {
+    if (!hasTime) return;
+
+    async function updateTime() {
+      const before = latest.current;
+      const { parsed, userValues, randomValues } = before;
+      if (!parsed || before.isPaused) return;
+
+      const generated = await generateValues(parsed);
+      const newValues = { ...randomValues };
+      randomKeys(parsed.parameters).forEach((key, i) => {
+        if (isTime(parsed.parameters[i])) newValues[key] = generated[key];
+      });
+      const values = combineValues(parsed, userValues, newValues);
+      if (isSame(values, combineValues(parsed, userValues, randomValues))) {
+        return;
+      }
+
+      // Both change together, so that the command can be used at any moment
+      const filled = await fill(parsed, values);
+      const now = latest.current;
+      if (
+        now.isPaused ||
+        now.parsed !== parsed ||
+        now.userValues !== userValues ||
+        now.randomValues !== randomValues
+      ) {
+        return;
+      }
+      setRandomValues(newValues);
+      setResult({ filled, parsed, values });
+    }
+
+    const onUpdate = () => {
+      updateTime().catch((error) => console.error(error));
+    };
+    const interval = setInterval(onUpdate, 1000);
+    // Timers are slowed down while the window is in the background
+    window.addEventListener('focus', onUpdate);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onUpdate);
+    };
+  }, [hasTime]);
+
   return {
     parameters: parsed?.parameters ?? NO_PARAMETERS,
     /** Why the text is invalid, or null if it is valid */
@@ -130,11 +206,7 @@ export function useFilledCommand(text: string) {
     filled: result?.filled ?? null,
     /** Whether `filled` includes the latest text and values, rather than the previous ones */
     isFilledCurrent:
-      problem === null &&
-      result !== null &&
-      result.parsed === parsed &&
-      result.parsed.text === text &&
-      result.values === values,
+      problem === null && isResultCurrent && parsed?.text === text,
     setValue(parameter: number, value: string) {
       const key = parameterKeys(parsed?.parameters ?? [])[parameter];
       setUserValues({ ...userValues, [key]: value });

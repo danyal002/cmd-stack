@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 data = { path = "../data" }
 rand = "0.10.5"
 serde = "1.0.230"

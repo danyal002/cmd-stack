@@ -1,3 +1,4 @@
+use chrono::Local;
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
@@ -6,12 +7,15 @@ use super::{
     blank::BlankParameter,
     boolean::BooleanParameter,
     choice::ChoiceParameter,
+    date::DateParameter,
     default::DefaultParameter,
     int::IntParameter,
     named::Definitions,
     populator::RandomNumberGenerator,
     string::StringParameter,
+    timestamp::TimestampParameter,
     tokenizer::{Token, tokenize},
+    unix::UnixParameter,
     uuid::UuidParameter,
 };
 use crate::Logic;
@@ -26,6 +30,9 @@ pub enum SerializableParameter {
     Default(DefaultParameter),
     Choice(ChoiceParameter),
     Uuid(UuidParameter),
+    Date(DateParameter),
+    Timestamp(TimestampParameter),
+    Unix(UnixParameter),
 }
 
 impl SerializableParameter {
@@ -111,6 +118,9 @@ impl GenerateRandomValues for SerializableParameter {
             SerializableParameter::String(param) => param.generate_random_value(rng),
             SerializableParameter::Boolean(param) => param.generate_random_value(rng),
             SerializableParameter::Uuid(param) => param.generate_random_value(),
+            SerializableParameter::Date(param) => param.generate_value(Local::now()),
+            SerializableParameter::Timestamp(param) => param.generate_value(Local::now()),
+            SerializableParameter::Unix(param) => param.generate_value(Local::now()),
             SerializableParameter::Blank => String::new(),
             SerializableParameter::Default(param) => param.value.clone(),
             SerializableParameter::Choice(param) => param.resolve(None),
@@ -188,6 +198,24 @@ impl Logic {
 
         match ChoiceParameter::from_str(&s) {
             Ok(choice_param) => return Ok(SerializableParameter::Choice(choice_param)),
+            Err(ParameterError::InvalidParameter) => (), // It may be another type
+            Err(e) => return Err(e),
+        }
+
+        match DateParameter::from_str(&s) {
+            Ok(param) => return Ok(SerializableParameter::Date(param)),
+            Err(ParameterError::InvalidParameter) => (), // It may be another type
+            Err(e) => return Err(e),
+        }
+
+        match TimestampParameter::from_str(&s) {
+            Ok(param) => return Ok(SerializableParameter::Timestamp(param)),
+            Err(ParameterError::InvalidParameter) => (), // It may be another type
+            Err(e) => return Err(e),
+        }
+
+        match UnixParameter::from_str(&s) {
+            Ok(param) => return Ok(SerializableParameter::Unix(param)),
             Err(ParameterError::InvalidParameter) => (), // It may be another type
             Err(e) => return Err(e),
         }
