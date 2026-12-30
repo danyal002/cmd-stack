@@ -6,6 +6,7 @@ use crate::config::Config;
 pub mod analysis;
 pub mod blank;
 pub mod boolean;
+pub mod choice;
 pub mod default;
 pub mod int;
 pub(crate) mod named;
@@ -33,6 +34,8 @@ pub enum ParameterError {
     ConflictingDefinitions(String),
     #[error("Invalid regex pattern: {0} Error: {1}")]
     InvalidRegex(String, String),
+    #[error("Add at least two options, such as `@choice[a,b]`")]
+    MissingOptions,
     #[error("The minimum ({0}) is larger than the maximum ({1})")]
     InvalidMinMax(String, String),
     #[error("Failed to fill in blank parameters: {0} value(s) provided, needed {1} value(s)")]

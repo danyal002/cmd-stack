@@ -5,6 +5,7 @@ export enum ParameterType {
   Uuid = 'Uuid',
   Blank = 'Blank',
   Default = 'Default',
+  Choice = 'Choice',
 }
 
 export type Parameter = {
@@ -16,6 +17,7 @@ export type Parameter = {
       data: { min: number; max: number };
     }
   | { type: ParameterType.Default; data: { value: string } }
+  | { type: ParameterType.Choice; data: { options: string[] } }
   | { type: ParameterType.Boolean | ParameterType.Uuid | ParameterType.Blank }
 );
 
@@ -23,7 +25,8 @@ export type Parameter = {
 export function isUserProvided(parameter: Parameter): boolean {
   return (
     parameter.type === ParameterType.Blank ||
-    parameter.type === ParameterType.Default
+    parameter.type === ParameterType.Default ||
+    parameter.type === ParameterType.Choice
   );
 }
 

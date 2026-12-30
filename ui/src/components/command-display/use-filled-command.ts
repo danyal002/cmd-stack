@@ -84,11 +84,17 @@ export function useFilledCommand(text: string) {
 
     const keys = parameterKeys(parsed.parameters);
     const random = randomKeys(parsed.parameters);
-    return parsed.parameters.map((parameter, i) =>
-      isUserProvided(parameter)
-        ? (userValues[keys[i]] ?? '')
-        : (randomValues[random[i]] ?? ''),
-    );
+    return parsed.parameters.map((parameter, i) => {
+      const userValue = userValues[keys[i]];
+      if (parameter.type === ParameterType.Choice) {
+        const { options } = parameter.data;
+        // The options may have changed since the user chose one
+        return options.includes(userValue) ? userValue : options[0];
+      }
+      return isUserProvided(parameter)
+        ? (userValue ?? '')
+        : (randomValues[random[i]] ?? '');
+    });
   }, [parsed, userValues, randomValues]);
 
   useEffect(() => {

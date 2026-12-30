@@ -5,6 +5,7 @@ use super::{
     FromStrWithConfig, GenerateRandomValues, ParameterError,
     blank::BlankParameter,
     boolean::BooleanParameter,
+    choice::ChoiceParameter,
     default::DefaultParameter,
     int::IntParameter,
     named::Definitions,
@@ -23,13 +24,14 @@ pub enum SerializableParameter {
     Boolean(BooleanParameter),
     Blank,
     Default(DefaultParameter),
+    Choice(ChoiceParameter),
     Uuid(UuidParameter),
 }
 
 impl SerializableParameter {
     /// Whether the user is asked to provide a value for this parameter
     pub fn is_user_provided(&self) -> bool {
-        matches!(self, Self::Blank | Self::Default(_))
+        matches!(self, Self::Blank | Self::Default(_) | Self::Choice(_))
     }
 }
 
@@ -111,6 +113,7 @@ impl GenerateRandomValues for SerializableParameter {
             SerializableParameter::Uuid(param) => param.generate_random_value(),
             SerializableParameter::Blank => String::new(),
             SerializableParameter::Default(param) => param.value.clone(),
+            SerializableParameter::Choice(param) => param.resolve(None),
         }
     }
 }
@@ -181,6 +184,12 @@ impl Logic {
 
         if let Ok(uuid_param) = UuidParameter::from_str(&s) {
             return Ok(SerializableParameter::Uuid(uuid_param));
+        }
+
+        match ChoiceParameter::from_str(&s) {
+            Ok(choice_param) => return Ok(SerializableParameter::Choice(choice_param)),
+            Err(ParameterError::InvalidParameter) => (), // It may be another type
+            Err(e) => return Err(e),
         }
 
         // Anything that is not a parameter type is a default value

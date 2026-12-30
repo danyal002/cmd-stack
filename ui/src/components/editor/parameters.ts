@@ -171,6 +171,8 @@ function describe(parameter: NonNullable<ParameterUsage['parameter']>): string {
       return `Default: ${parameter.data.value}`;
     case ParameterType.Blank:
       return 'No default value';
+    case ParameterType.Choice:
+      return `One of: ${parameter.data.options.join(', ')}`;
     case ParameterType.Uuid:
       return 'Random UUID';
     case ParameterType.Boolean:
@@ -196,6 +198,11 @@ const TYPE_COMPLETIONS: Completion[] = [
     label: 'name=value',
     detail: 'use a value more than once',
     apply: complete('${name}=${value}'),
+  },
+  {
+    label: '@choice[a,b]',
+    detail: 'choose from a list',
+    apply: complete('@choice[${dev},${prod}]'),
   },
   { label: '@int', detail: 'random number', apply: complete('@int') },
   {

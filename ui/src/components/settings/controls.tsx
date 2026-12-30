@@ -1,19 +1,6 @@
 import { cn } from '@/lib/utils';
-import { Check, ChevronsUpDown } from 'lucide-react';
 import { useId } from 'react';
-import { Button } from '../ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../ui/dropdown-menu';
-
-interface Option {
-  value: string;
-  label: string;
-}
+import { Select, SelectOption } from '../ui/select';
 
 interface SettingGroupProps {
   title: string;
@@ -92,7 +79,7 @@ export function SwitchSetting({ isOn, onChange, ...row }: SwitchSettingProps) {
 
 interface ChoiceSettingProps {
   label: string;
-  options: Option[];
+  options: SelectOption[];
   value: string;
   onChange: (value: string) => void;
 }
@@ -157,43 +144,16 @@ export function MenuSetting({
   return (
     <SettingRow label={label}>
       {(labelId) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              id={`${labelId}-value`}
-              aria-labelledby={`${labelId} ${labelId}-value`}
-              className="max-w-56 min-w-0"
-            >
-              <span className="truncate">{valueLabel}</span>
-              <ChevronsUpDown className="text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {options.map((option) => (
-              <DropdownMenuItem
-                key={option.value}
-                onClick={() => onChange(option.value)}
-                className="cursor-pointer"
-              >
-                <Check className={cn(option.value !== value && 'invisible')} />
-                {option.label}
-              </DropdownMenuItem>
-            ))}
-            {action && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={action.onClick}
-                  className="cursor-pointer pl-8"
-                >
-                  {action.label}
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Select
+          id={`${labelId}-value`}
+          labelId={labelId}
+          options={options}
+          value={value}
+          valueLabel={valueLabel}
+          onChange={onChange}
+          action={action}
+          className="max-w-56"
+        />
       )}
     </SettingRow>
   );
