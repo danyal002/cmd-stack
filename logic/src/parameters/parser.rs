@@ -12,11 +12,13 @@ use super::{
     int::IntParameter,
     named::Definitions,
     populator::RandomNumberGenerator,
+    port::PortParameter,
     string::StringParameter,
     timestamp::TimestampParameter,
     tokenizer::{Token, tokenize},
     unix::UnixParameter,
     uuid::UuidParameter,
+    words::WordsParameter,
 };
 use crate::Logic;
 
@@ -33,6 +35,8 @@ pub enum SerializableParameter {
     Date(DateParameter),
     Timestamp(TimestampParameter),
     Unix(UnixParameter),
+    Port(PortParameter),
+    Words(WordsParameter),
 }
 
 impl SerializableParameter {
@@ -121,6 +125,8 @@ impl GenerateRandomValues for SerializableParameter {
             SerializableParameter::Date(param) => param.generate_value(Local::now()),
             SerializableParameter::Timestamp(param) => param.generate_value(Local::now()),
             SerializableParameter::Unix(param) => param.generate_value(Local::now()),
+            SerializableParameter::Port(param) => param.generate_value(rng, &[]),
+            SerializableParameter::Words(param) => param.generate_random_value(rng),
             SerializableParameter::Blank => String::new(),
             SerializableParameter::Default(param) => param.value.clone(),
             SerializableParameter::Choice(param) => param.resolve(None),
@@ -216,6 +222,18 @@ impl Logic {
 
         match UnixParameter::from_str(&s) {
             Ok(param) => return Ok(SerializableParameter::Unix(param)),
+            Err(ParameterError::InvalidParameter) => (), // It may be another type
+            Err(e) => return Err(e),
+        }
+
+        match PortParameter::from_str(&s) {
+            Ok(param) => return Ok(SerializableParameter::Port(param)),
+            Err(ParameterError::InvalidParameter) => (), // It may be another type
+            Err(e) => return Err(e),
+        }
+
+        match WordsParameter::from_str(&s) {
+            Ok(param) => return Ok(SerializableParameter::Words(param)),
             Err(ParameterError::InvalidParameter) => (), // It may be another type
             Err(e) => return Err(e),
         }

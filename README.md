@@ -27,6 +27,8 @@ One of the standout features of CmdStack is its ability to dynamically customize
     -   **Boolean:** `?{@bool}`
     -   **UUID:** `?{@uuid}`
     -   **Date and time:** `?{@date}`, `?{@date[HH:MM:SS]}`, `?{@timestamp}`, `?{@unix}`
+    -   **Port:** `?{@port}` or `?{@port[min,max]}` (One that is not used on your computer)
+    -   **Words:** `?{@words}` or `?{@words[3]}` (A name that is easy to remember, such as `brave-otter`)
 -   **Blank Parameter:** `?{}` (For interactive input)
 -   **Default Parameter:** `?{hello}` (For interactive input, using `hello` if nothing is entered)
 -   **Choice Parameter:** `?{@choice[dev,staging,prod]}` (For choosing one of the options)

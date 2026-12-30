@@ -225,6 +225,17 @@ const TYPE_COMPLETIONS: Completion[] = [
     apply: complete('@timestamp'),
   },
   { label: '@unix', detail: 'current Unix time', apply: complete('@unix') },
+  { label: '@port', detail: 'port that is free', apply: complete('@port') },
+  {
+    label: '@port[min,max]',
+    detail: 'port that is free in a range',
+    apply: complete('@port[${3000},${3999}]'),
+  },
+  {
+    label: '@words',
+    detail: 'random name, like brave-otter',
+    apply: complete('@words'),
+  },
 ];
 
 function completeParameters(context: CompletionContext) {
