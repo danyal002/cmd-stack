@@ -1,0 +1,106 @@
+import { expect, test } from './app';
+
+const COMMANDS = [
+  { name: 'Remove', command: 'rm @{path=old} && echo @{path}' },
+  { name: 'Broken', command: 'echo @{' },
+  { name: 'Shell', command: '#!/bin/bash\ncd a\nls' },
+  { name: 'Python', command: '#!/usr/bin/env python3\nprint(1)' },
+];
+const RUN = 'Run in Terminal';
+
+test('fills in the parameters', async ({ app, page }) => {
+  await app.open({ commands: COMMANDS });
+  await app.select('Remove');
+  await expect(app.text).toHaveText('rm old && echo old');
+
+  await page.getByLabel('path').fill('new');
+  await expect(app.text).toHaveText('rm new && echo new');
+  await app.button(RUN).click();
+  await app.button('Copy').click();
+
+  const [call] = await app.calls('execute_in_terminal');
+  expect(call).toMatchObject({ command: 'rm new && echo new', shell: 'New' });
+  expect(await app.get('copied')).toBe('rm new && echo new');
+});
+
+test('never runs or copies the previous value', async ({ app, page }) => {
+  await app.open({ commands: COMMANDS });
+  await app.select('Remove');
+  await expect(app.text).toHaveText('rm old && echo old');
+
+  await app.pause('replace_parameters');
+  await page.getByLabel('path').fill('new');
+  await app.button(RUN).click();
+  await app.button('Copy').click();
+  expect(await app.calls('execute_in_terminal')).toEqual([]);
+  expect(await app.get('copied')).toBeNull();
+
+  await app.pause('replace_parameters', false);
+  await expect(app.text).toHaveText('rm new && echo new');
+  await app.button(RUN).click();
+  const [call] = await app.calls('execute_in_terminal');
+  expect(call.command).toBe('rm new && echo new');
+});
+
+test('keeps the values after changing the favourite', async ({ app, page }) => {
+  await app.open({ commands: COMMANDS });
+  await app.select('Remove');
+  await page.getByLabel('path').fill('new');
+  const star = app.card('Remove').getByRole('button', { name: 'Favourite' });
+  await star.click();
+
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('path')).toHaveValue('new');
+});
+
+test('cannot run a command with invalid parameters', async ({ app }) => {
+  await app.open({ commands: COMMANDS });
+  await app.select('Broken');
+
+  await expect(app.details).toContainText('Missing }');
+  await expect(app.button(RUN)).toBeDisabled();
+  await expect(app.button('Copy')).toBeDisabled();
+});
+
+test('only shell scripts can run in the current shell', async ({
+  app,
+  page,
+}) => {
+  await app.open({ commands: COMMANDS });
+  await app.select('Python');
+  await expect(app.button(RUN)).toBeVisible();
+  await expect(app.button('More ways to run')).toBeHidden();
+
+  await app.select('Shell');
+  await app.button('More ways to run').click();
+  await page.getByRole('menuitem', { name: 'Run in current shell' }).click();
+  const [call] = await app.calls('execute_in_terminal');
+  expect(call).toMatchObject({ name: 'Shell', shell: 'Current' });
+});
+
+test('an error stays until running succeeds', async ({ app, page }) => {
+  await page.clock.install();
+  await app.open({ commands: COMMANDS });
+  await app.select('Shell');
+  await app.fail('execute_in_terminal');
+  await app.button(RUN).click();
+  await app.button(RUN).click();
+  await expect(app.notifications).toHaveCount(1);
+  await page.clock.runFor('01:00');
+  await expect(app.notifications).toContainText('execute_in_terminal failed');
+
+  await app.fail('execute_in_terminal', false);
+  await app.button(RUN).click();
+  await expect(app.notifications).toHaveCount(0);
+});
+
+test('shows whether copying succeeded', async ({ app }) => {
+  await app.open({ commands: COMMANDS });
+  await app.select('Shell');
+  await app.button('Copy').click();
+  await expect(app.details.getByRole('status')).toHaveText('Copied');
+
+  await app.fail('clipboard');
+  await app.button('Copy').click();
+  await expect(app.notifications).toContainText('could not be copied');
+});

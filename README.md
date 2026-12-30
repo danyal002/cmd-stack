@@ -288,6 +288,16 @@ Here's how you can get involved:
 -   **Report a bug:** Use GitHub issues and label your issue with [`bug`](https://github.com/danyal002/cmd-stack/labels/bug). Please search existing bug reports before making a new one.
 -   **Write code:** Please do your dev work on a fork of this repository. Once finished, create a PR containing a detailed description of the changes (including screenshots, if possible).
 
+To run the tests of the GUI, use these commands in the `ui` directory. They use a simulated backend, so your own commands are never changed:
+
+```bash
+yarn install
+yarn playwright install webkit
+yarn test
+```
+
+To see each step of the tests, use `yarn test --ui`. For the other tests, use `cargo test`.
+
 As always, please be respectful in your communication.
 
 ## License
